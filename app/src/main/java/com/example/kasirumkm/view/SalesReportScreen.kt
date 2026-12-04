@@ -1,0 +1,80 @@
+package com.example.kasirumkm.view
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.example.kasirumkm.repositori.ApiClient
+import com.example.kasirumkm.repositori.TransactionListDto
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import java.util.Date
+
+private fun reportDate(millis: Long): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(millis))
+private fun reportRupiah(value: Double) = "Rp" + String.format(Locale.US, "%,.0f", value).replace(',', '.')
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SalesReportScreen(token: String?, onBack: () -> Unit) {
+    var period by remember { mutableStateOf("Hari ini") }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var selectedDate by remember { mutableStateOf<Long?>(null) }
+    val now = System.currentTimeMillis()
+    val startToday = remember { Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0)
+set(Calendar.MINUTE, 0)
+set(Calendar.SECOND, 0)
+set(Calendar.MILLISECOND, 0) }.timeInMillis }
+    val start = when (period) { "Hari ini" -> startToday
+"7 hari" -> startToday - 6L * 24 * 60 * 60 * 1000
+"1 bulan" -> now - 30L * 24 * 60 * 60 * 1000
+"Tanggal" -> selectedDate ?: startToday
+else -> startToday }
+    val end = if (period == "Tanggal") start + 24L * 60 * 60 * 1000 else now + 1
+    var rows by remember { mutableStateOf<List<TransactionListDto>>(emptyList()) }
+    var total by remember { mutableStateOf(0.0) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    fun reload() { val t = token ?: return; scope.launch { loading = true; error = null; val from = reportDate(start); val to = reportDate(end); val report = runCatching { ApiClient.service.salesReport("Bearer $t", from, to) }; total = report.getOrNull()?.body()?.summary?.totalSales ?: 0.0; rows = runCatching { ApiClient.service.transactions("Bearer $t", from, to) }.getOrNull()?.body().orEmpty().filter { it.status == "SELESAI" }; if (report.isFailure) error = report.exceptionOrNull()?.message ?: "Laporan gagal dimuat"; loading = false } }
+    LaunchedEffect(token, period, selectedDate) { reload() }
+    Scaffold(topBar = { TopAppBar(title = { Text("Laporan Penjualan") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Kembali") } }) }) { padding ->
+        LazyColumn(Modifier.padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Text("Ringkasan penjualan", style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Hari ini", "7 hari", "1 bulan").forEach { label -> FilterChip(period == label, { period = label
+selectedDate = null }, label = { Text(label) }) }
+                    FilterChip(period == "Tanggal", { period = "Tanggal"
+showDatePicker = true }, label = { Text("Pilih tanggal") })
+                }
+            }
+            item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { ReportCard("Total Omzet", rupiah(total), Modifier.weight(1f))
+ReportCard("Transaksi", rows.size.toString(), Modifier.weight(1f)) } }
+            item { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text("Grafik Penjualan", style = MaterialTheme.typography.titleMedium)
+Spacer(Modifier.height(18.dp))
+Text("Periode: $period")
+Text("Total ${rupiah(total)} dari ${rows.size} transaksi") } } }
+            item { Text("Daftar transaksi", style = MaterialTheme.typography.titleMedium) }
+            items(rows.size) { index -> val row = rows[index]
+Card(Modifier.fillMaxWidth()) { ListItem(headlineContent = { Text(row.number) }, supportingContent = { Text("${row.customer ?: "Umum"} • ${row.created_at ?: "-"}") }, trailingContent = { Text(rupiah(row.total)) }) } }
+            item { Button(onClick = { }, modifier = Modifier.fillMaxWidth()) { Text("EKSPOR LAPORAN CSV") } }
+        }
+    }
+    if (showDatePicker) { val state = rememberDatePickerState(initialSelectedDateMillis = selectedDate ?: now)
+DatePickerDialog(onDismissRequest = { showDatePicker = false }, confirmButton = { TextButton(onClick = { selectedDate = state.selectedDateMillis
+period = "Tanggal"
+showDatePicker = false }) { Text("PILIH") } }, dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("BATAL") } }) { DatePicker(state) } }
+}
+
+private fun rupiah(value: Double) = reportRupiah(value)
+
+@Composable private fun ReportCard(title: String, value: String, modifier: Modifier) { Card(modifier) { Column(Modifier.padding(12.dp)) { Text(title)
+Text(value, style = MaterialTheme.typography.titleMedium) } } }

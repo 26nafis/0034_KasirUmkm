@@ -15,6 +15,7 @@
 local.properties
 
 # IDE and local machine files
+/.idea/
 .idea/deviceManager.xml
 .idea/workspace.xml
 

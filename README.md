@@ -54,18 +54,91 @@ KasirUMKM adalah aplikasi kasir Android untuk membantu UMKM mengelola produk, st
 
 Backend dan database dijalankan dari proyek layanan terpisah. Jalankan Node.js/Express, buat database MySQL 8 sesuai skema sembilan tabel pada SRS, lalu arahkan base URL Android ke backend. Jangan commit password, token, connection string, atau file `.env`.
 
-## Roadmap & Progres Mingguan (19 November–29 Desember 2026)
+## 4. Progress Mingguan (Weekly Progress)
 
-- [x] **19 Nov:** Inisialisasi proyek, struktur folder, konfigurasi Gradle, dan rancangan skema database.
-- [x] **20–22 Nov:** Autentikasi JWT serta pemisahan hak akses Owner dan Kasir.
-- [x] **23–25 Nov:** Pegawai/Kasir, kategori, dan supplier.
-- [x] **26–28 Nov:** Produk, foto produk, stok, riwayat stok, dan validasi anti-stok-negatif.
-- [x] **29 Nov–2 Des:** Pelanggan opsional, transaksi atomik, idempotensi, struk, dan riwayat transaksi.
-- [x] **3–5 Des:** Laporan, pengeluaran, laba bersih, profil, foto, dan dokumentasi SRS.
-- [ ] **6–12 Des:** Pengujian integrasi Android–API–MySQL dan perbaikan bug.
-- [ ] **13–19 Des:** Penyempurnaan UI/UX, validasi edge case, dan pengujian perangkat.
-- [ ] **20–26 Des:** Finalisasi dokumentasi, keamanan konfigurasi, dan uji regresi.
-- [ ] **27–29 Des:** Finalisasi aplikasi, review SRS, dan persiapan rilis.
+Riwayat berikut disusun berdasarkan 60 commit Git aktual proyek KasirUMKM.
+
+### Week 1 (19–22 November 2026)
+
+- **2026-11-19** — `d0ab49e` — Inisialisasi KasirUMKM dan fondasi proyek
+- **2026-11-19** — `0c2a4c9` — Fondasi konfigurasi Android dan Gradle
+- **2026-11-19** — `1ee9623` — Konfigurasi Material Design 3
+- **2026-11-19** — `a7ec925` — Konfigurasi Navigation Compose
+- **2026-11-20** — `5cb242c` — Konfigurasi Retrofit dan OkHttp
+- **2026-11-20** — `46159e5` — Konfigurasi Gson dan model API
+- **2026-11-20** — `2aeceff` — Pemisahan paket aplikasi
+- **2026-11-21** — `cb7b866` — Model data pengguna dan peran
+- **2026-11-21** — `0c1d076` — Model data produk
+- **2026-11-21** — `d08526a` — Model data transaksi
+- **2026-11-21** — `c196fce` — Model data pelanggan
+- **2026-11-22** — `61117fd` — Model data kategori
+- **2026-11-22** — `b9326ea` — Model data supplier
+- **2026-11-22** — `a88194e` — Model data stok
+
+### Week 2 (23–25 November 2026)
+
+- **2026-11-23** — `7c259aa` — Model data pengeluaran
+- **2026-11-23** — `65abd01` — Layar autentikasi
+- **2026-11-23** — `69e2e7e` — Validasi form login
+- **2026-11-23** — `7d9c36e` — Sesi Owner dan Kasir
+- **2026-11-24** — `6d879dc` — Navigasi setelah login
+- **2026-11-24** — `18c1cb9` — Dashboard Owner
+- **2026-11-24** — `95b860e` — Dashboard Kasir
+- **2026-11-24** — `f2c12c9` — Kelola pegawai dan akun Kasir
+- **2026-11-25** — `fdd23ca` — Kelola kategori
+- **2026-11-25** — `29dde5e` — Validasi kategori
+- **2026-11-25** — `da3ddfd` — Kelola supplier
+
+### Week 3 (26–28 November 2026)
+
+- **2026-11-26** — `2d96978` — Validasi supplier
+- **2026-11-26** — `83352ba` — Kelola produk
+- **2026-11-26** — `d0832a2` — Form produk
+- **2026-11-26** — `95d7ca0` — Pencarian produk
+- **2026-11-27** — `f72c44f` — Filter produk
+- **2026-11-27** — `e068957` — Foto produk
+- **2026-11-27** — `3fe8854` — Kelola stok
+- **2026-11-27** — `3e04648` — Riwayat pergerakan stok
+- **2026-11-28** — `213e582` — Validasi anti stok negatif
+- **2026-11-28** — `96d1d9d` — Keranjang transaksi
+- **2026-11-28** — `4d35c5b` — Validasi checkout
+
+### Week 4 (29 November–2 December 2026)
+
+- **2026-11-29** — `1500908` — Transaksi atomik
+- **2026-11-29** — `c8b655d` — Idempotensi transaksi
+- **2026-11-29** — `998f16f` — Struk transaksi
+- **2026-11-29** — `f3f4630` — Detail transaksi
+- **2026-11-30** — `c50abad` — Riwayat transaksi
+- **2026-11-30** — `a232c5f` — Pelanggan opsional
+- **2026-11-30** — `0548a48` — Laporan penjualan
+- **2026-12-01** — `5891227` — Filter periode laporan
+- **2026-12-01** — `2703b2e` — Laporan pengeluaran
+- **2026-12-01** — `b8b90a9` — Perhitungan laba bersih
+- **2026-12-01** — `7c3708a` — Kelola profil
+- **2026-12-02** — `b3571c3` — Foto profil
+- **2026-12-02** — `9367a80` — Perbaikan state aplikasi
+- **2026-12-02** — `7acdb66` — Penyempurnaan UI transaksi
+- **2026-12-02** — `dc93607` — Penyempurnaan UI master data
+
+### Week 5 (3–5 December 2026)
+
+- **2026-12-03** — `a1b472b` — Penyempurnaan navigasi
+- **2026-12-03** — `dd1a931` — Penanganan error API
+- **2026-12-03** — `4d80d42` — Validasi otorisasi peran
+- **2026-12-04** — `056cc14` — Penyelarasan model dengan backend
+- **2026-12-04** — `b96a100` — Dokumentasi arsitektur
+- **2026-12-04** — `4b83eef` — Dokumentasi instalasi
+- **2026-12-04** — `68c7611` — Dokumentasi roadmap
+- **2026-12-05** — `5b8df45` — Dokumentasi SRS
+- **2026-12-05** — `7c7d6f3` — Perapihan akhir dan pemulihan source KasirUMKM
+
+### Rencana Minggu Berikutnya
+
+- **6–12 Desember 2026** — Pengujian integrasi Android–API–MySQL dan perbaikan bug.
+- **13–19 Desember 2026** — Penyempurnaan UI/UX, validasi edge case, dan pengujian perangkat.
+- **20–26 Desember 2026** — Finalisasi dokumentasi, keamanan konfigurasi, dan uji regresi.
+- **27–29 Desember 2026** — Finalisasi aplikasi, review SRS, dan persiapan rilis.
 
 ## Keamanan
 
