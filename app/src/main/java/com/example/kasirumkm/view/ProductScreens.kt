@@ -1,6 +1,11 @@
 package com.example.kasirumkm.view
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -35,7 +40,7 @@ fun ProductListScreen(
     LaunchedEffect(token) {
         if (token != null) {
             apiProducts = runCatching { com.example.kasirumkm.repositori.ApiClient.service.products("Bearer $token") }.getOrNull()?.body().orEmpty().map { dto ->
-                Product(dto.id.toString(), dto.name, dto.code, dto.category ?: "Tanpa kategori", dto.price.toLong(), dto.stock)
+                Product(dto.id.toString(), dto.name, dto.code, dto.category ?: "Tanpa kategori", dto.price.toLong(), dto.stock, dto.photoUrl)
             }
         }
     }
@@ -189,7 +194,17 @@ private fun ProductRow(
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
-                Text("IMG")
+                val context = LocalContext.current
+                val bitmap = remember(product.photoUrl) {
+                    product.photoUrl?.let { url ->
+                        runCatching { context.contentResolver.openInputStream(android.net.Uri.parse(url))?.use(BitmapFactory::decodeStream) }.getOrNull()
+                    }
+                }
+                if (bitmap != null) {
+                    Image(bitmap = bitmap.asImageBitmap(), contentDescription = "Foto ${product.name}", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                } else {
+                    Text("IMG")
+                }
             }
         },
         headlineContent = { Text(product.name) },
