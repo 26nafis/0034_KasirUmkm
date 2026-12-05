@@ -1,5 +1,7 @@
 package com.example.kasirumkm.view
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
@@ -21,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.example.kasirumkm.room.*
 import com.example.kasirumkm.repositori.CategoryStore
 import com.example.kasirumkm.ui.theme.PrimaryBlue
+import kotlinx.coroutines.launch
 
 val sampleProducts = mutableStateListOf(
     Product("1", "Kopi Susu Gula Aren", "MNM-001", "Minuman", 15000, 48),
@@ -55,6 +58,15 @@ fun ProductListScreen(
     var selectedProduct by remember { mutableStateOf<Product?>(null) }
     var deleteProduct by remember { mutableStateOf<Product?>(null) }
     var stockInput by remember { mutableStateOf("") }
+    var stockPhotoUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var stockPhotoBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var stockError by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val stockPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        stockPhotoUri = uri
+        stockPhotoBitmap = uri?.let { selected -> runCatching { context.contentResolver.openInputStream(selected)?.use(BitmapFactory::decodeStream) }.getOrNull() }
+    }
 
     val isOwner = user.role == UserRole.OWNER
 
@@ -154,6 +166,15 @@ fun ProductListScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(product.name)
                     Text("Stok saat ini: ${product.stock}")
+                    if (stockPhotoBitmap != null) {
+                        Image(bitmap = stockPhotoBitmap!!.asImageBitmap(), contentDescription = "Foto produk", modifier = Modifier.fillMaxWidth().height(140.dp), contentScale = ContentScale.Crop)
+                    }
+                    OutlinedButton(onClick = { stockPhotoPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Image, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (stockPhotoUri == null) "Pilih / Ganti Foto Produk" else "Foto Dipilih")
+                    }
+                    stockError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     OutlinedTextField(
                         value = stockInput,
                         onValueChange = { stockInput = it.filter(Char::isDigit) },
@@ -164,11 +185,29 @@ fun ProductListScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val amount = stockInput.toIntOrNull()
-                    if (amount != null && amount > 0) {
-                        val index = sampleProducts.indexOfFirst { it.id == product.id }
-                        if (index >= 0) sampleProducts[index] = product.copy(stock = product.stock + amount)
-                        selectedProduct = null
+                    val amount = stockInput.toIntOrNull() ?: 0
+                    if (amount <= 0 && stockPhotoUri == null) {
+                        stockError = "Isi jumlah stok atau pilih foto"
+                    } else if (token == null) {
+                        stockError = "Sesi login tidak tersedia"
+                    } else {
+                        scope.launch {
+                            val response = runCatching {
+                                com.example.kasirumkm.repositori.ApiClient.service.addStock(
+                                    "Bearer $token", product.id.toLong(), mapOf("quantity" to amount, "photoUrl" to (stockPhotoUri?.toString() ?: ""))
+                                )
+                            }.getOrNull()
+                            if (response?.isSuccessful == true) {
+                                val refreshed = runCatching { com.example.kasirumkm.repositori.ApiClient.service.products("Bearer $token") }.getOrNull()?.body().orEmpty()
+                                apiProducts = refreshed.map { dto -> Product(dto.id.toString(), dto.name, dto.code, dto.category ?: "Tanpa kategori", dto.price.toLong(), dto.stock, dto.photoUrl) }
+                                stockPhotoUri = null
+                                stockPhotoBitmap = null
+                                stockError = null
+                                selectedProduct = null
+                            } else {
+                                stockError = response?.errorBody()?.string() ?: "Gagal menyimpan stok/foto"
+                            }
+                        }
                     }
                 }) { Text("TAMBAH") }
             },
