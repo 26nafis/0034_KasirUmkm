@@ -17,7 +17,8 @@ data class Product(
     val code: String,
     val category: String,
     val price: Long,
-    val stock: Int
+    val stock: Int,
+    val photoUrl: String? = null
 )
 
 data class CartItem(
