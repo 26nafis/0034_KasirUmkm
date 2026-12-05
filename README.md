@@ -60,6 +60,8 @@ Riwayat berikut disusun berdasarkan 60 commit Git aktual proyek KasirUMKM.
 
 ### Week 1 (19–22 November 2026)
 
+Minggu pertama berfokus pada pembentukan fondasi aplikasi Android dan persiapan komunikasi dengan backend. Struktur Gradle, Material Design, navigasi, Retrofit, model API, serta model data utama mulai disiapkan agar pengembangan fitur berikutnya memiliki dasar yang konsisten.
+
 - **2026-11-19** — `d0ab49e` — Inisialisasi KasirUMKM dan fondasi proyek
 - **2026-11-19** — `0c2a4c9` — Fondasi konfigurasi Android dan Gradle
 - **2026-11-19** — `1ee9623` — Konfigurasi Material Design 3
@@ -77,6 +79,8 @@ Riwayat berikut disusun berdasarkan 60 commit Git aktual proyek KasirUMKM.
 
 ### Week 2 (23–25 November 2026)
 
+Minggu kedua berfokus pada autentikasi dan pengelolaan akses berdasarkan peran. Login, sesi Owner dan Kasir, dashboard, akun pegawai, kategori, serta supplier mulai diimplementasikan untuk membentuk alur operasional utama aplikasi.
+
 - **2026-11-23** — `7c259aa` — Model data pengeluaran
 - **2026-11-23** — `65abd01` — Layar autentikasi
 - **2026-11-23** — `69e2e7e` — Validasi form login
@@ -91,6 +95,8 @@ Riwayat berikut disusun berdasarkan 60 commit Git aktual proyek KasirUMKM.
 
 ### Week 3 (26–28 November 2026)
 
+Minggu ketiga berfokus pada pengelolaan produk dan persediaan. Fitur produk, form, pencarian, filter, foto produk, penambahan stok, riwayat pergerakan stok, serta validasi agar stok tidak menjadi negatif dikembangkan pada tahap ini.
+
 - **2026-11-26** — `2d96978` — Validasi supplier
 - **2026-11-26** — `83352ba` — Kelola produk
 - **2026-11-26** — `d0832a2` — Form produk
@@ -104,6 +110,8 @@ Riwayat berikut disusun berdasarkan 60 commit Git aktual proyek KasirUMKM.
 - **2026-11-28** — `4d35c5b` — Validasi checkout
 
 ### Week 4 (29 November–2 December 2026)
+
+Minggu keempat berfokus pada proses penjualan dari keranjang hingga riwayat transaksi. Transaksi atomik, idempotensi, struk, detail transaksi, pelanggan opsional, laporan penjualan, pengeluaran, laba bersih, profil, dan foto profil mulai dihubungkan dalam alur aplikasi.
 
 - **2026-11-29** — `1500908` — Transaksi atomik
 - **2026-11-29** — `c8b655d` — Idempotensi transaksi
@@ -122,6 +130,8 @@ Riwayat berikut disusun berdasarkan 60 commit Git aktual proyek KasirUMKM.
 - **2026-12-02** — `dc93607` — Penyempurnaan UI master data
 
 ### Week 5 (3–5 December 2026)
+
+Minggu kelima berfokus pada penyelarasan integrasi aplikasi, penanganan error, otorisasi peran, dokumentasi teknis, dokumentasi SRS, dan perapihan source Android sebelum memasuki tahap pengujian integrasi.
 
 - **2026-12-03** — `a1b472b` — Penyempurnaan navigasi
 - **2026-12-03** — `dd1a931` — Penanganan error API
