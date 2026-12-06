@@ -192,12 +192,12 @@ fun ProductListScreen(
                         stockError = "Sesi login tidak tersedia"
                     } else {
                         scope.launch {
-                            val response = runCatching {
+                            val result = runCatching {
                                 com.example.kasirumkm.repositori.ApiClient.service.addStock(
-                                    "Bearer $token", product.id.toLong(), mapOf("quantity" to amount, "photoUrl" to (stockPhotoUri?.toString() ?: ""))
+                                    "Bearer $token", product.id.toLong(), com.example.kasirumkm.repositori.StockRequest(amount, stockPhotoUri?.toString())
                                 )
                             }.getOrNull()
-                            if (response?.isSuccessful == true) {
+                            if (result?.isSuccessful == true) {
                                 val refreshed = runCatching { com.example.kasirumkm.repositori.ApiClient.service.products("Bearer $token") }.getOrNull()?.body().orEmpty()
                                 apiProducts = refreshed.map { dto -> Product(dto.id.toString(), dto.name, dto.code, dto.category ?: "Tanpa kategori", dto.price.toLong(), dto.stock, dto.photoUrl) }
                                 stockPhotoUri = null
@@ -205,7 +205,8 @@ fun ProductListScreen(
                                 stockError = null
                                 selectedProduct = null
                             } else {
-                                stockError = response?.errorBody()?.string() ?: "Gagal menyimpan stok/foto"
+                                stockError = result?.errorBody()?.string()
+                                    ?: "Gagal menyimpan stok/foto. Periksa koneksi dan hak akses Owner."
                             }
                         }
                     }

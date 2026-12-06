@@ -28,6 +28,12 @@ data class ProductDto(
     @SerializedName("photo_url") val photoUrl: String? = null
 )
 data class EmployeeRequest(val name: String, val email: String, val password: String)
+data class StockRequest(
+    val quantity: Int,
+    @SerializedName("photoUrl") val photoUrl: String? = null,
+    val note: String? = null
+)
+
 data class ProductRequest(
     val code: String,
     val name: String,
@@ -158,7 +164,7 @@ interface ApiService {
     suspend fun addStock(
         @Header("Authorization") token: String,
         @Path("id") id: Long,
-        @Body request: Map<String, Any>
+        @Body request: StockRequest
     ): Response<Unit>
 
     @GET("api/employees")
