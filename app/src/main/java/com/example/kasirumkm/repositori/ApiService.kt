@@ -18,6 +18,26 @@ data class LoginRequest(val email: String, val password: String)
 data class ApiUser(val id: Long, val name: String, val email: String, val role: String)
 data class LoginResponse(val token: String, val user: ApiUser)
 data class CategoryDto(val id: Long, val name: String)
+data class CategoryRequest(val name: String)
+data class ProfileDto(
+    val id: Long,
+    val name: String,
+    val email: String,
+    val role: String,
+    val photoUrl: String? = null
+)
+data class ProfileUpdateRequest(val name: String, val photoUrl: String? = null)
+data class CustomerDto(
+    val id: Long,
+    val name: String,
+    val phone: String? = null,
+    val address: String? = null
+)
+data class CustomerRequest(
+    val name: String,
+    val phone: String? = null,
+    val address: String? = null
+)
 data class ProductDto(
     val id: Long,
     val code: String,
@@ -136,7 +156,44 @@ interface ApiService {
     suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
 
     @GET("api/categories")
-    suspend fun categories(): Response<List<CategoryDto>>
+    suspend fun categories(@Header("Authorization") token: String): Response<List<CategoryDto>>
+
+    @POST("api/categories")
+    suspend fun createCategory(
+        @Header("Authorization") token: String,
+        @Body request: CategoryRequest
+    ): Response<CategoryDto>
+
+    @PUT("api/categories/{id}")
+    suspend fun updateCategory(
+        @Header("Authorization") token: String,
+        @Path("id") id: Long,
+        @Body request: CategoryRequest
+    ): Response<Unit>
+
+    @DELETE("api/categories/{id}")
+    suspend fun deleteCategory(
+        @Header("Authorization") token: String,
+        @Path("id") id: Long
+    ): Response<Unit>
+
+    @GET("api/profile")
+    suspend fun profile(@Header("Authorization") token: String): Response<ProfileDto>
+
+    @PUT("api/profile")
+    suspend fun updateProfile(
+        @Header("Authorization") token: String,
+        @Body request: ProfileUpdateRequest
+    ): Response<ProfileDto>
+
+    @GET("api/customers")
+    suspend fun customers(@Header("Authorization") token: String): Response<List<CustomerDto>>
+
+    @POST("api/customers")
+    suspend fun createCustomer(
+        @Header("Authorization") token: String,
+        @Body request: CustomerRequest
+    ): Response<CustomerDto>
 
     @GET("api/products")
     suspend fun products(@Header("Authorization") token: String): Response<List<ProductDto>>
@@ -223,6 +280,19 @@ interface ApiService {
         @Header("Authorization") token: String,
         @Body request: SupplierRequest
     ): Response<SupplierDto>
+
+    @PUT("api/suppliers/{id}")
+    suspend fun updateSupplier(
+        @Header("Authorization") token: String,
+        @Path("id") id: Long,
+        @Body request: SupplierRequest
+    ): Response<Unit>
+
+    @DELETE("api/suppliers/{id}")
+    suspend fun deleteSupplier(
+        @Header("Authorization") token: String,
+        @Path("id") id: Long
+    ): Response<Unit>
 
     @GET("api/transactions")
     suspend fun transactions(
