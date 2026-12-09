@@ -10,7 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,7 +32,7 @@ fun ProductFormScreen(token: String?, onBack: () -> Unit) {
     var category by remember { mutableStateOf("Minuman") }
     var categories by remember { mutableStateOf(listOf<com.example.kasirumkm.repositori.CategoryDto>()) }
     LaunchedEffect(token) {
-        if (token != null) categories = runCatching { ApiClient.service.categories() }.getOrNull()?.body().orEmpty()
+        if (token != null) categories = runCatching { ApiClient.service.categories("Bearer $token") }.getOrNull()?.body().orEmpty()
     }
     var price by remember { mutableStateOf("") }
     var stock by remember { mutableStateOf("") }
@@ -51,7 +51,7 @@ fun ProductFormScreen(token: String?, onBack: () -> Unit) {
                 title = { Text("Tambah Produk") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Kembali")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
                     }
                 }
             )
@@ -79,7 +79,7 @@ fun ProductFormScreen(token: String?, onBack: () -> Unit) {
             item {
                 var expanded by remember { mutableStateOf(false) }
                 ExposedDropdownMenuBox(expanded, { expanded = !expanded }) {
-                    OutlinedTextField(category, {}, Modifier.menuAnchor().fillMaxWidth(), readOnly = true, label = { Text("Kategori") })
+                    OutlinedTextField(category, {}, Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = true).fillMaxWidth(), readOnly = true, label = { Text("Kategori") })
                     ExposedDropdownMenu(expanded, { expanded = false }) {
                         categories.forEach { option ->
                             DropdownMenuItem(text = { Text(option.name) }, onClick = { category = option.name
