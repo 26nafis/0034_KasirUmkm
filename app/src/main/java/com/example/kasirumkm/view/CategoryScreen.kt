@@ -1,43 +1,190 @@
 package com.example.kasirumkm.view
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.kasirumkm.repositori.ApiClient
+import com.example.kasirumkm.repositori.CategoryDto
+import com.example.kasirumkm.repositori.CategoryRequest
 import com.example.kasirumkm.repositori.CategoryStore
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CategoryScreen(onBack: () -> Unit) {
+fun CategoryScreen(token: String? = null, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
     var showDialog by remember { mutableStateOf(false) }
+    var deleteTarget by remember { mutableStateOf<CategoryDto?>(null) }
     var name by remember { mutableStateOf("") }
-    val categories = CategoryStore.categories
-    val productCounts = mapOf(
-        "Minuman" to "12 Produk",
-        "Makanan" to "18 Produk",
-        "Snack" to "9 Produk"
-    )
-    Scaffold(topBar = { TopAppBar({ Text("Kategori") }, navigationIcon = { IconButton(onBack) { Icon(Icons.Default.ArrowBack, "Kembali") } }) }) { padding ->
-        Column(Modifier.padding(padding).padding(16.dp)) {
-            Button({ showDialog = true }, Modifier.fillMaxWidth()) { Text("+ Tambah Kategori") }
-            categories.forEach { title ->
-                val count = productCounts[title] ?: "0 Produk"
-                ListItem({ Text(title) }, supportingContent = { Text(count) }, trailingContent = { Icon(Icons.Default.MoreVert, null) })
-                HorizontalDivider()
+    var search by remember { mutableStateOf("") }
+    var categories by remember { mutableStateOf<List<CategoryDto>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    fun reload() {
+        val t = token
+        if (t == null) {
+            categories = CategoryStore.categories.mapIndexed { i, s -> CategoryDto((i + 1).toLong(), s) }
+            return
+        }
+        scope.launch {
+            loading = true
+            errorMessage = null
+            val res = runCatching { ApiClient.service.categories("Bearer $t") }.getOrNull()
+            if (res?.isSuccessful == true) {
+                val list = res.body().orEmpty()
+                categories = list
+                CategoryStore.categories.clear()
+                CategoryStore.categories.addAll(list.map { it.name })
+            } else {
+                errorMessage = res?.errorBody()?.string() ?: "Gagal memuat kategori dari server"
+            }
+            loading = false
+        }
+    }
+
+    LaunchedEffect(token) { reload() }
+
+    val filtered = categories.filter { it.name.contains(search.trim(), ignoreCase = true) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Kategori") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .padding(padding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Button(onClick = { showDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("+ Tambah Kategori")
+            }
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Cari nama kategori...") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Cari") },
+                singleLine = true
+            )
+            if (filtered.isEmpty() && !loading) {
+                Text("Data kategori tidak ditemukan", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                LazyColumn {
+                    items(filtered, key = { it.id }) { item ->
+                        ListItem(
+                            headlineContent = { Text(item.name) },
+                            trailingContent = {
+                                IconButton(onClick = { deleteTarget = item }) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Hapus kategori")
+                                }
+                            }
+                        )
+                        HorizontalDivider()
+                    }
+                }
             }
         }
     }
-    if (showDialog) AlertDialog(onDismissRequest = { showDialog = false }, title = { Text("Tambah Kategori") }, text = { OutlinedTextField(name, { name = it }, label = { Text("Nama Kategori") }) }, confirmButton = { TextButton(onClick = {
-            if (name.isNotBlank() && categories.none { it.equals(name.trim(), true) }) {
-                if (!CategoryStore.categories.any { it.equals(name.trim(), true) }) {
-                    CategoryStore.categories.add(name.trim())
-                }
-                name = ""
-                showDialog = false
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text("Tambah Kategori") },
+            text = {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Nama Kategori") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val trimmed = name.trim()
+                    if (trimmed.isBlank()) {
+                        errorMessage = "Nama kategori wajib diisi"
+                        return@TextButton
+                    }
+                    val t = token
+                    if (t == null) {
+                        if (CategoryStore.categories.none { it.equals(trimmed, true) }) {
+                            CategoryStore.categories.add(trimmed)
+                        }
+                        name = ""
+                        showDialog = false
+                        reload()
+                    } else {
+                        scope.launch {
+                            val res = runCatching {
+                                ApiClient.service.createCategory("Bearer $t", CategoryRequest(trimmed))
+                            }.getOrNull()
+                            if (res?.isSuccessful == true) {
+                                name = ""
+                                showDialog = false
+                                reload()
+                            } else {
+                                errorMessage = res?.errorBody()?.string() ?: "Gagal menambah kategori"
+                            }
+                        }
+                    }
+                }) { Text("SIMPAN") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDialog = false }) { Text("BATAL") }
             }
-        }) { Text("SIMPAN") } }, dismissButton = { TextButton({ showDialog = false }) { Text("BATAL") } })
+        )
+    }
+
+    deleteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Hapus Kategori") },
+            text = { Text("Yakin ingin menghapus kategori \"${target.name}\"?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val t = token
+                    if (t == null) {
+                        CategoryStore.categories.removeAll { it.equals(target.name, true) }
+                        deleteTarget = null
+                        reload()
+                    } else {
+                        scope.launch {
+                            val res = runCatching {
+                                ApiClient.service.deleteCategory("Bearer $t", target.id)
+                            }.getOrNull()
+                            deleteTarget = null
+                            if (res?.isSuccessful == true) {
+                                reload()
+                            } else {
+                                errorMessage = res?.errorBody()?.string() ?: "Kategori tidak dapat dihapus"
+                            }
+                        }
+                    }
+                }) { Text("HAPUS") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) { Text("BATAL") }
+            }
+        )
+    }
 }
