@@ -4,51 +4,188 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.kasirumkm.repositori.ApiClient
+import com.example.kasirumkm.repositori.SupplierDto
+import com.example.kasirumkm.repositori.SupplierRequest
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SupplierScreen(onBack: () -> Unit) {
-    val suppliers = remember { mutableStateListOf(
-        "Sumber Tani" to "0812-5566-7788 • Beras · Minyak · Gula",
-        "Maju Abadi" to "0857-1122-3344 • Snack · Minuman",
-        "Makmur Sentosa" to "0896-1234-5678 • Produk kebersihan"
-    ) }
+fun SupplierScreen(token: String? = null, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var suppliers by remember { mutableStateOf<List<SupplierDto>>(emptyList()) }
     var showForm by remember { mutableStateOf(false) }
+    var deleteTarget by remember { mutableStateOf<SupplierDto?>(null) }
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var products by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
-    Scaffold(topBar = { TopAppBar({ Text("Supplier") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Kembali") } }) }) { padding ->
-        Column(Modifier.padding(padding).padding(16.dp)) {
-            Button(onClick = { showForm = true }, modifier = Modifier.fillMaxWidth()) { Text("+ Tambah Supplier") }
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("Cari nama supplier...") })
-            LazyColumn { items(suppliers.filter { it.first.contains(search, true) }) { supplier -> ListItem({ Text(supplier.first) }, supportingContent = { Text(supplier.second) })
-HorizontalDivider() } }
+    var loading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    fun reload() {
+        val t = token ?: return
+        scope.launch {
+            loading = true
+            errorMessage = null
+            val res = runCatching { ApiClient.service.suppliers("Bearer $t") }.getOrNull()
+            if (res?.isSuccessful == true) {
+                suppliers = res.body().orEmpty()
+            } else {
+                errorMessage = res?.errorBody()?.string() ?: "Gagal memuat data supplier"
+            }
+            loading = false
         }
     }
-    if (showForm) AlertDialog(
-        onDismissRequest = { showForm = false },
-        title = { Text("Tambah Supplier") },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(name, { name = it }, label = { Text("Nama Supplier") }, singleLine = true)
-            OutlinedTextField(phone, { phone = it }, label = { Text("Nomor Telepon") }, singleLine = true)
-            OutlinedTextField(products, { products = it }, label = { Text("Produk yang Disediakan") }, singleLine = true)
-        } },
-        confirmButton = { TextButton(onClick = {
-            if (name.isNotBlank() && phone.isNotBlank()) {
-                suppliers.add(name.trim() to "${phone.trim()} • ${products.trim().ifBlank { "Belum diisi" }}")
-                name = ""
-phone = ""
-products = ""
-showForm = false
+
+    LaunchedEffect(token) { reload() }
+
+    val filtered = suppliers.filter { s ->
+        val q = search.trim()
+        q.isBlank() ||
+            s.name.contains(q, ignoreCase = true) ||
+            (s.phone ?: "").contains(q, ignoreCase = true)
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Supplier") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .padding(padding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Button(onClick = { showForm = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("+ Tambah Supplier")
             }
-        }) { Text("SIMPAN") } },
-        dismissButton = { TextButton(onClick = { showForm = false }) { Text("BATAL") } }
-    )
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Cari nama atau nomor telepon supplier...") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Cari") },
+                singleLine = true
+            )
+            if (filtered.isEmpty() && !loading) {
+                Text("Data supplier tidak ditemukan", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                LazyColumn {
+                    items(filtered, key = { it.id }) { supplier ->
+                        val info = listOfNotNull(
+                            supplier.phone?.takeIf { it.isNotBlank() },
+                            supplier.product?.takeIf { it.isNotBlank() }
+                        ).joinToString(" • ").ifBlank { "Tidak ada detail kontak" }
+                        ListItem(
+                            headlineContent = { Text(supplier.name) },
+                            supportingContent = { Text(info) },
+                            trailingContent = {
+                                IconButton(onClick = { deleteTarget = supplier }) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Hapus supplier")
+                                }
+                            }
+                        )
+                        HorizontalDivider()
+                    }
+                }
+            }
+        }
+    }
+
+    if (showForm) {
+        AlertDialog(
+            onDismissRequest = { showForm = false },
+            title = { Text("Tambah Supplier") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(name, { name = it }, label = { Text("Nama Supplier") }, singleLine = true)
+                    OutlinedTextField(phone, { phone = it }, label = { Text("Nomor Telepon") }, singleLine = true)
+                    OutlinedTextField(products, { products = it }, label = { Text("Produk yang Disediakan") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val trimmedName = name.trim()
+                    if (trimmedName.isBlank()) {
+                        errorMessage = "Nama supplier wajib diisi"
+                        return@TextButton
+                    }
+                    val t = token
+                    if (t == null) {
+                        errorMessage = "Sesi login tidak tersedia"
+                        return@TextButton
+                    }
+                    scope.launch {
+                        val res = runCatching {
+                            ApiClient.service.createSupplier(
+                                "Bearer $t",
+                                SupplierRequest(
+                                    name = trimmedName,
+                                    phone = phone.trim().ifBlank { null },
+                                    product = products.trim().ifBlank { null }
+                                )
+                            )
+                        }.getOrNull()
+                        if (res?.isSuccessful == true) {
+                            name = ""
+                            phone = ""
+                            products = ""
+                            showForm = false
+                            reload()
+                        } else {
+                            errorMessage = res?.errorBody()?.string() ?: "Gagal menyimpan supplier"
+                        }
+                    }
+                }) { Text("SIMPAN") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showForm = false }) { Text("BATAL") }
+            }
+        )
+    }
+
+    deleteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Hapus Supplier") },
+            text = { Text("Yakin ingin menghapus supplier \"${target.name}\"?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val t = token ?: return@TextButton
+                    scope.launch {
+                        val res = runCatching {
+                            ApiClient.service.deleteSupplier("Bearer $t", target.id)
+                        }.getOrNull()
+                        deleteTarget = null
+                        if (res?.isSuccessful == true) {
+                            reload()
+                        } else {
+                            errorMessage = res?.errorBody()?.string() ?: "Supplier tidak dapat dihapus"
+                        }
+                    }
+                }) { Text("HAPUS") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) { Text("BATAL") }
+            }
+        )
+    }
 }
