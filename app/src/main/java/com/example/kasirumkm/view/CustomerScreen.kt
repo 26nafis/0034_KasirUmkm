@@ -4,24 +4,104 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.kasirumkm.repositori.ApiClient
 import com.example.kasirumkm.repositori.Customer
 import com.example.kasirumkm.repositori.CustomerStore
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CustomerScreen(onBack: () -> Unit, onAddCustomer: () -> Unit) {
+fun CustomerScreen(
+    token: String? = null,
+    onBack: () -> Unit,
+    onAddCustomer: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
     var search by remember { mutableStateOf("") }
-    Scaffold(topBar = { TopAppBar({ Text("Pelanggan") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Kembali") } }) }, floatingActionButton = { FloatingActionButton(onClick = onAddCustomer) { Text("+") } }) { padding ->
-        Column(Modifier.padding(padding).padding(16.dp)) {
-            OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("Cari nama atau nomor telepon...") }, singleLine = true)
-            Spacer(Modifier.height(12.dp))
-            LazyColumn { items(CustomerStore.customers.filter { it.name.contains(search, true) || it.phone.contains(search, true) }) { customer -> ListItem({ Text(customer.name) }, supportingContent = { Text("${customer.phone} • ${customer.note}") })
-HorizontalDivider() } }
+    var loading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(token) {
+        val t = token ?: return@LaunchedEffect
+        scope.launch {
+            loading = true
+            errorMessage = null
+            val res = runCatching { ApiClient.service.customers("Bearer $t") }.getOrNull()
+            if (res?.isSuccessful == true) {
+                val list = res.body().orEmpty()
+                CustomerStore.customers.clear()
+                CustomerStore.customers.addAll(
+                    list.map { dto ->
+                        Customer(
+                            name = dto.name,
+                            phone = dto.phone ?: "-",
+                            address = dto.address ?: "",
+                            note = dto.address?.takeIf { it.isNotBlank() } ?: "Pelanggan terdaftar"
+                        )
+                    }
+                )
+            } else {
+                errorMessage = res?.errorBody()?.string() ?: "Gagal memuat pelanggan dari server"
+            }
+            loading = false
+        }
+    }
+
+    val filtered = CustomerStore.customers.filter {
+        val q = search.trim()
+        q.isBlank() || it.name.contains(q, true) || it.phone.contains(q, true)
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Pelanggan") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
+                    }
+                }
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = onAddCustomer) { Text("+") }
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .padding(padding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Cari nama atau nomor telepon...") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Cari") },
+                singleLine = true
+            )
+            if (filtered.isEmpty() && !loading) {
+                Text("Data pelanggan tidak ditemukan", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                LazyColumn {
+                    items(filtered) { customer ->
+                        ListItem(
+                            headlineContent = { Text(customer.name) },
+                            supportingContent = { Text("${customer.phone} • ${customer.note}") }
+                        )
+                        HorizontalDivider()
+                    }
+                }
+            }
         }
     }
 }
