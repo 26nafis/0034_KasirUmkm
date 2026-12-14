@@ -2,6 +2,7 @@ package com.example.kasirumkm.ui.navigation
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -54,7 +55,7 @@ fun AppNavigation(
         BottomItem(Route.Home, "Beranda", Icons.Default.Home),
         BottomItem(Route.Products, "Produk", Icons.Default.Inventory),
         BottomItem(Route.Cashier, "Kasir", Icons.Default.ShoppingCart),
-        BottomItem(Route.Transactions, "Transaksi", Icons.Default.ReceiptLong),
+        BottomItem(Route.Transactions, "Transaksi", Icons.AutoMirrored.Filled.ReceiptLong),
         BottomItem(Route.More, "Lainnya", Icons.Default.MoreHoriz)
     )
     val showBottom = user != null && bottom.any { it.route.value == current }
@@ -184,13 +185,17 @@ fun AppNavigation(
                 ReceiptHistoryScreen { nav.popBackStack() }
             }
             composable(Route.Customers.value) {
-                CustomerScreen({ nav.popBackStack() }) { nav.navigate(Route.AddCustomer.value) }
+                CustomerScreen(token = authToken, onBack = { nav.popBackStack() }) {
+                    nav.navigate(Route.AddCustomer.value)
+                }
             }
             composable(Route.AddCustomer.value) {
-                AddCustomerScreen({ nav.popBackStack() }) { nav.popBackStack() }
+                AddCustomerScreen(token = authToken, onBack = { nav.popBackStack() }) {
+                    nav.popBackStack()
+                }
             }
-            composable(Route.Categories.value) { CategoryScreen { nav.popBackStack() } }
-            composable(Route.Suppliers.value) { SupplierScreen { nav.popBackStack() } }
+            composable(Route.Categories.value) { CategoryScreen(token = authToken) { nav.popBackStack() } }
+            composable(Route.Suppliers.value) { SupplierScreen(token = authToken) { nav.popBackStack() } }
             composable(Route.SalesReport.value) { SalesReportScreen(authToken) { nav.popBackStack() } }
             composable(Route.Employees.value) {
                 EmployeeScreen(
@@ -198,7 +203,14 @@ fun AppNavigation(
                     onBack = { nav.popBackStack() }
                 )
             }
-            composable(Route.Profile.value) { ProfileScreen({ nav.popBackStack() }) { nav.navigate(Route.ChangePassword.value) } }
+            composable(Route.Profile.value) {
+                ProfileScreen(
+                    user = user,
+                    token = authToken,
+                    onBack = { nav.popBackStack() },
+                    onChangePassword = { nav.navigate(Route.ChangePassword.value) }
+                )
+            }
             composable(Route.ChangePassword.value) { ChangePasswordScreen({ nav.popBackStack() }) { nav.popBackStack() } }
             composable(Route.Expense.value) { ExpenseScreen(authToken) { nav.popBackStack() } }
             composable(Route.StockMovements.value) { StockMovementScreen(authToken) { nav.popBackStack() } }
