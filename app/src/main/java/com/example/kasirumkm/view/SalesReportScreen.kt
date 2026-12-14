@@ -38,10 +38,34 @@ else -> startToday }
     val end = if (period == "Tanggal") start + 24L * 60 * 60 * 1000 else now + 1
     var rows by remember { mutableStateOf<List<TransactionListDto>>(emptyList()) }
     var total by remember { mutableStateOf(0.0) }
+    var totalExpense by remember { mutableStateOf(0.0) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    fun reload() { val t = token ?: return; scope.launch { loading = true; error = null; val from = reportDate(start); val to = reportDate(end); val report = runCatching { ApiClient.service.salesReport("Bearer $t", from, to) }; total = report.getOrNull()?.body()?.summary?.totalSales ?: 0.0; rows = runCatching { ApiClient.service.transactions("Bearer $t", from, to) }.getOrNull()?.body().orEmpty().filter { it.status == "SELESAI" }; if (report.isFailure) error = report.exceptionOrNull()?.message ?: "Laporan gagal dimuat"; loading = false } }
+    fun reload() {
+        val t = token ?: return
+        scope.launch {
+            loading = true
+            error = null
+            val from = reportDate(start)
+            val to = reportDate(end)
+            val report = runCatching { ApiClient.service.salesReport("Bearer $t", from, to) }
+            total = report.getOrNull()?.body()?.summary?.totalSales ?: 0.0
+            rows = runCatching { ApiClient.service.transactions("Bearer $t", from, to) }
+                .getOrNull()?.body().orEmpty().filter { it.status == "SELESAI" }
+            val expenses = runCatching { ApiClient.service.expenses("Bearer $t") }
+                .getOrNull()?.body().orEmpty()
+            totalExpense = expenses
+                .filter { e ->
+                    val d = e.expenseDate?.take(10)
+                    d != null && d >= from && d <= to
+                }
+                .sumOf { it.amount }
+            if (report.isFailure) error = report.exceptionOrNull()?.message ?: "Laporan gagal dimuat"
+            loading = false
+        }
+    }
+    val netProfit = total - totalExpense
     LaunchedEffect(token, period, selectedDate) { reload() }
     Scaffold(topBar = { TopAppBar(title = { Text("Laporan Penjualan") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Kembali") } }) }) { padding ->
         LazyColumn(Modifier.padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -56,8 +80,18 @@ selectedDate = null }, label = { Text(label) }) }
 showDatePicker = true }, label = { Text("Pilih tanggal") })
                 }
             }
-            item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { ReportCard("Total Omzet", rupiah(total), Modifier.weight(1f))
-ReportCard("Transaksi", rows.size.toString(), Modifier.weight(1f)) } }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ReportCard("Total Omzet", rupiah(total), Modifier.weight(1f))
+                    ReportCard("Transaksi", rows.size.toString(), Modifier.weight(1f))
+                }
+            }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ReportCard("Pengeluaran", rupiah(totalExpense), Modifier.weight(1f))
+                    ReportCard("Laba Bersih", rupiah(netProfit), Modifier.weight(1f))
+                }
+            }
             item { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text("Grafik Penjualan", style = MaterialTheme.typography.titleMedium)
 Spacer(Modifier.height(18.dp))
 Text("Periode: $period")
