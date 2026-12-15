@@ -3,14 +3,16 @@ package com.example.kasirumkm.view
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.kasirumkm.repositori.ApiClient
 import com.example.kasirumkm.repositori.TransactionListDto
 import kotlinx.coroutines.launch
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -18,6 +20,28 @@ import java.util.Date
 
 private fun reportDate(millis: Long): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(millis))
 private fun reportRupiah(value: Double) = "Rp" + String.format(Locale.US, "%,.0f", value).replace(',', '.')
+
+fun buildSalesCsv(
+    period: String,
+    rows: List<TransactionListDto>,
+    totalRevenue: Double,
+    totalExpense: Double
+): String {
+    val sb = StringBuilder()
+    sb.appendLine("Periode,$period")
+    sb.appendLine("Total Omzet,${totalRevenue.toLong()}")
+    sb.appendLine("Total Pengeluaran,${totalExpense.toLong()}")
+    sb.appendLine("Laba Bersih,${(totalRevenue - totalExpense).toLong()}")
+    sb.appendLine()
+    sb.appendLine("Nomor Transaksi,Pelanggan,Tanggal,Metode,Total")
+    rows.forEach { row ->
+        val customer = (row.customer ?: "Umum").replace(",", " ")
+        val date = (row.created_at ?: "-").replace(",", " ")
+        val method = (row.payment_method ?: "TUNAI").replace(",", " ")
+        sb.appendLine("${row.number},$customer,$date,$method,${row.total.toLong()}")
+    }
+    return sb.toString()
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,9 +89,11 @@ else -> startToday }
             loading = false
         }
     }
+    val context = LocalContext.current
+    var exportMessage by remember { mutableStateOf<String?>(null) }
     val netProfit = total - totalExpense
     LaunchedEffect(token, period, selectedDate) { reload() }
-    Scaffold(topBar = { TopAppBar(title = { Text("Laporan Penjualan") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Kembali") } }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text("Laporan Penjualan") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } }) }) { padding ->
         LazyColumn(Modifier.padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -99,7 +125,24 @@ Text("Total ${rupiah(total)} dari ${rows.size} transaksi") } } }
             item { Text("Daftar transaksi", style = MaterialTheme.typography.titleMedium) }
             items(rows.size) { index -> val row = rows[index]
 Card(Modifier.fillMaxWidth()) { ListItem(headlineContent = { Text(row.number) }, supportingContent = { Text("${row.customer ?: "Umum"} • ${row.created_at ?: "-"}") }, trailingContent = { Text(rupiah(row.total)) }) } }
-            item { Button(onClick = { }, modifier = Modifier.fillMaxWidth()) { Text("EKSPOR LAPORAN CSV") } }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(
+                        onClick = {
+                            val from = reportDate(start)
+                            val to = reportDate(end)
+                            val csv = buildSalesCsv(period, rows, total, totalExpense)
+                            val dir = context.getExternalFilesDir(null) ?: context.filesDir
+                            val file = File(dir, "laporan_kasirumkm_${from}_${to}.csv")
+                            runCatching { file.writeText(csv) }
+                                .onSuccess { exportMessage = "CSV tersimpan: ${file.name}" }
+                                .onFailure { exportMessage = "Gagal menyimpan CSV: ${it.message}" }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("EKSPOR LAPORAN CSV") }
+                    exportMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                }
+            }
         }
     }
     if (showDatePicker) { val state = rememberDatePickerState(initialSelectedDateMillis = selectedDate ?: now)
