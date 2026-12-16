@@ -46,13 +46,26 @@ Text("Pengeluaran", style = MaterialTheme.typography.headlineSmall)
         OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Nama pengeluaran") })
         OutlinedTextField(amount, { amount = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text("Nominal") })
         OutlinedTextField(date, { date = it }, Modifier.fillMaxWidth(), label = { Text("Tanggal (YYYY-MM-DD)") })
-        Button(onClick = { val t=token
-val a=amount.toDoubleOrNull()
-if(t==null||title.isBlank()||a==null||a<=0) message="Lengkapi data pengeluaran" else scope.launch { val r=ApiClient.service.createExpense("Bearer $t", ExpenseRequest(title,a,date))
-if(r.isSuccessful){title=""
-amount=""
-message="Tersimpan"
-reload()}else message=r.errorBody()?.string() } }, Modifier.fillMaxWidth()) { Text("SIMPAN PENGELUARAN") }
+        Button(onClick = {
+            val t = token
+            val a = amount.toDoubleOrNull()
+            if (t == null || title.isBlank() || a == null || a <= 0) {
+                message = "Lengkapi data pengeluaran"
+            } else {
+                scope.launch {
+                    val result = runCatching { ApiClient.service.createExpense("Bearer $t", ExpenseRequest(title.trim(), a, date.trim())) }
+                    val r = result.getOrNull()
+                    if (r?.isSuccessful == true) {
+                        title = ""
+                        amount = ""
+                        message = "Tersimpan"
+                        reload()
+                    } else {
+                        message = r?.errorBody()?.string() ?: result.exceptionOrNull()?.message ?: "Gagal menyimpan pengeluaran"
+                    }
+                }
+            }
+        }, Modifier.fillMaxWidth()) { Text("SIMPAN PENGELUARAN") }
         message?.let { Text(it, color = if(it=="Tersimpan") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
         LazyColumn(Modifier.weight(1f)) { items(rows) { e -> ListItem(headlineContent={Text(e.title ?: "Pengeluaran")}, supportingContent={Text(e.expenseDate ?: "-")}, trailingContent={Text("Rp ${e.amount}")}) } }
     }
