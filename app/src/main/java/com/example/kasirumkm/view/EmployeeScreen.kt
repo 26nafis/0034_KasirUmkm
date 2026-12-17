@@ -4,7 +4,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -22,6 +23,7 @@ fun EmployeeScreen(token: String? = null, onBack: () -> Unit) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var deleteTarget by remember { mutableStateOf<EmployeeDto?>(null) }
     var employees by remember { mutableStateOf<List<EmployeeDto>>(emptyList()) }
     val scope = rememberCoroutineScope()
     val authorization = token?.let { "Bearer $it" }
@@ -32,14 +34,28 @@ fun EmployeeScreen(token: String? = null, onBack: () -> Unit) {
             if (response == null || !response.isSuccessful) error = "Gagal memuat data karyawan"
         }
     }
-    Scaffold(topBar = { TopAppBar(title = { Text("Kelola Karyawan") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Kembali") } }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text("Kelola Karyawan") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } }) }) { padding ->
         Column(Modifier.padding(padding).padding(16.dp)) {
             Button(onClick = { showForm = true
 error = null }, modifier = Modifier.fillMaxWidth()) { Text("+ Tambah Akun Kasir") }
             Spacer(Modifier.height(12.dp))
             Text("Daftar akun", style = MaterialTheme.typography.titleMedium)
-            LazyColumn { items(employees) { account -> ListItem(headlineContent = { Text(account.name) }, supportingContent = { Text("${account.email} • ${account.role}") })
-HorizontalDivider() } }
+            LazyColumn {
+                items(employees) { account ->
+                    ListItem(
+                        headlineContent = { Text(account.name) },
+                        supportingContent = { Text("${account.email} • ${account.role}") },
+                        trailingContent = {
+                            if (account.role == "KASIR") {
+                                IconButton(onClick = { deleteTarget = account }) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Hapus kasir")
+                                }
+                            }
+                        }
+                    )
+                    HorizontalDivider()
+                }
+            }
         }
     }
     if (showForm) AlertDialog(
@@ -71,4 +87,26 @@ showForm = false
         } }) { Text("BUAT AKUN") } },
         dismissButton = { TextButton(onClick = { showForm = false }) { Text("BATAL") } }
     )
+    deleteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Hapus Akun Kasir") },
+            text = { Text("Yakin ingin menghapus akun kasir \"${target.name}\"?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val auth = authorization ?: return@TextButton
+                    scope.launch {
+                        val res = runCatching { ApiClient.service.deleteEmployee(auth, target.id) }.getOrNull()
+                        deleteTarget = null
+                        if (res?.isSuccessful == true) {
+                            employees = runCatching { ApiClient.service.employees(auth) }.getOrNull()?.body().orEmpty()
+                        } else {
+                            error = res?.errorBody()?.string() ?: "Gagal menghapus akun kasir"
+                        }
+                    }
+                }) { Text("HAPUS") }
+            },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("BATAL") } }
+        )
+    }
 }
