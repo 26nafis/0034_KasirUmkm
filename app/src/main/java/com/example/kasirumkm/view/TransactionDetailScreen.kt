@@ -8,10 +8,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.kasirumkm.repositori.ApiClient
 import com.example.kasirumkm.repositori.TransactionDetailDto
+import java.io.File
 import java.text.NumberFormat
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -20,6 +22,8 @@ import kotlinx.coroutines.launch
 fun TransactionDetailScreen(token: String?, id: Long, onBack: () -> Unit) {
     var detail by remember { mutableStateOf<TransactionDetailDto?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var printMessage by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(id, token) {
         if (token != null) {
@@ -79,7 +83,34 @@ Text(rupiah.format(t.total), style = MaterialTheme.typography.titleLarge, fontWe
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Button(onClick = { }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) { Text("CETAK ULANG STRUK", fontWeight = FontWeight.Bold) }
+            Button(
+                onClick = {
+                    val dir = context.getExternalFilesDir(null) ?: context.filesDir
+                    val file = File(dir, "struk_${t.number}.txt")
+                    val lines = buildString {
+                        appendLine("KASIRUMKM - STRUK PEMBAYARAN")
+                        appendLine("Nomor: ${t.number}")
+                        appendLine("Tanggal: ${t.created_at ?: "-"}")
+                        appendLine("Kasir: ${t.cashier ?: "-"}")
+                        appendLine("Pelanggan: ${t.customer ?: "Umum"}")
+                        appendLine("--------------------------------")
+                        t.items.forEach { item ->
+                            appendLine("${item.name} (${item.quantity}x) = ${rupiah.format(item.subtotal)}")
+                        }
+                        appendLine("--------------------------------")
+                        appendLine("Total: ${rupiah.format(t.total)}")
+                    }
+                    runCatching { file.writeText(lines) }
+                        .onSuccess { printMessage = "Struk tersimpan: ${file.name}" }
+                        .onFailure { printMessage = "Gagal menyimpan struk: ${it.message}" }
+                },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) { Text("CETAK ULANG STRUK", fontWeight = FontWeight.Bold) }
+            printMessage?.let {
+                Spacer(Modifier.height(8.dp))
+                Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }
