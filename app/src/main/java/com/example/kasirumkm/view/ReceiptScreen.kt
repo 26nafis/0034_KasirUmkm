@@ -6,17 +6,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.kasirumkm.repositori.ReceiptData
 import com.example.kasirumkm.ui.theme.PrimaryBlue
 import com.example.kasirumkm.ui.theme.SuccessGreen
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -25,12 +27,14 @@ fun ReceiptScreen(
     onBack: () -> Unit,
     onNewTransaction: () -> Unit
 ) {
+    val context = LocalContext.current
+    var saveMessage by remember { mutableStateOf<String?>(null) }
     Scaffold(topBar = {
         TopAppBar(
             title = { Text("Transaksi Berhasil") },
             navigationIcon = {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Default.ArrowBack, "Kembali")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali")
                 }
             }
         )
@@ -75,8 +79,29 @@ fun ReceiptScreen(
                 }
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = { }, modifier = Modifier.weight(1f)) { Text("Simpan PDF") }
+                    OutlinedButton(
+                        onClick = {
+                            val dir = context.getExternalFilesDir(null) ?: context.filesDir
+                            val file = File(dir, "struk_${receipt.number}.txt")
+                            val content = buildString {
+                                appendLine("KEDAI KOPI UMKM")
+                                appendLine("${receipt.number} | ${receipt.time} | ${receipt.cashier}")
+                                receipt.items.forEach { item ->
+                                    appendLine("${item.product.name} x${item.quantity} = Rp${item.product.price * item.quantity}")
+                                }
+                                appendLine("Total: Rp${receipt.total}")
+                            }
+                            runCatching { file.writeText(content) }
+                                .onSuccess { saveMessage = "Struk tersimpan: ${file.name}" }
+                                .onFailure { saveMessage = "Gagal menyimpan: ${it.message}" }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Simpan Struk") }
                     Button(onClick = onNewTransaction, modifier = Modifier.weight(1f)) { Text("Transaksi Baru") }
+                }
+                saveMessage?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
