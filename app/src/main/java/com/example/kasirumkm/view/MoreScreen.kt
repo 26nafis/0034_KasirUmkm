@@ -7,6 +7,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,13 +25,6 @@ import com.example.kasirumkm.ui.theme.*
 
 @Composable
 fun MoreScreen(user: User, onReceipts: () -> Unit, onCustomers: () -> Unit, onCategories: () -> Unit, onSuppliers: () -> Unit, onSalesReport: () -> Unit, onEmployees: () -> Unit, onExpenses: () -> Unit, onStockMovements: () -> Unit, onProfile: () -> Unit, onLogout: () -> Unit) {
-    val ownerItems = listOf(
-        "Kategori" to Icons.Default.Category,
-        "Supplier" to Icons.Default.LocalShipping,
-        "Laporan Penjualan" to Icons.Default.BarChart,
-        "Kelola Karyawan" to Icons.Default.People
-    )
-
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp),
@@ -51,7 +47,7 @@ fun MoreScreen(user: User, onReceipts: () -> Unit, onCustomers: () -> Unit, onCa
             MoreItem("Pelanggan", Icons.Default.PeopleAlt, onClick = onCustomers)
         }
         item {
-            MoreItem("Riwayat Struk", Icons.Default.ReceiptLong, onClick = onReceipts)
+            MoreItem("Riwayat Struk", Icons.AutoMirrored.Filled.ReceiptLong, onClick = onReceipts)
         }
         if (user.role == UserRole.OWNER) {
             item {
@@ -85,7 +81,7 @@ fun MoreScreen(user: User, onReceipts: () -> Unit, onCustomers: () -> Unit, onCa
             }
         }
         item {
-            MoreItem("Keluar", Icons.Default.Logout, color = ErrorRed, onClick = onLogout)
+            MoreItem("Keluar", Icons.AutoMirrored.Filled.Logout, color = ErrorRed, onClick = onLogout)
         }
     }
 }
@@ -187,7 +183,7 @@ set(Calendar.MINUTE, 0)
 set(Calendar.SECOND, 0)
 set(Calendar.MILLISECOND, 0) }.timeInMillis }
     val start = when (period) { "Hari ini" -> startToday
-"7 hari" -> now - 7L * 24 * 60 * 60 * 1000
+"7 hari" -> startToday - 6L * 24 * 60 * 60 * 1000
 "1 bulan" -> now - 30L * 24 * 60 * 60 * 1000
 "Tanggal" -> selectedDate ?: startToday
 else -> startToday }
@@ -195,7 +191,7 @@ else -> startToday }
     val receipts = TransactionStore.receipts.filter { receipt ->
         TransactionStore.transactions.firstOrNull { it.id == receipt.number }?.createdAt in start until end
     }
-    Scaffold(topBar = { TopAppBar(title = { Text("Riwayat Struk") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Kembali") } }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text("Riwayat Struk") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } }) }) { padding ->
         LazyColumn(Modifier.padding(padding).padding(horizontal = 16.dp), contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
                 Text("Simpan struk ke file lokal (PDF)", color = SecondaryText)
