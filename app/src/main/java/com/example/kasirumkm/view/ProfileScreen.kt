@@ -1,8 +1,10 @@
 package com.example.kasirumkm.view
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -24,6 +26,65 @@ import com.example.kasirumkm.repositori.ApiClient
 import com.example.kasirumkm.repositori.ProfileUpdateRequest
 import com.example.kasirumkm.room.User
 import kotlinx.coroutines.launch
+import java.io.ByteArrayOutputStream
+import java.io.File
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+internal fun decodeScaledBitmapFromUri(context: Context, uri: Uri, maxDim: Int = 256): Bitmap? {
+    return runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        val srcW = bounds.outWidth
+        val srcH = bounds.outHeight
+        if (srcW <= 0 || srcH <= 0) {
+            return@runCatching context.contentResolver.openInputStream(uri)?.use(BitmapFactory::decodeStream)
+        }
+        var sample = 1
+        while (max(srcW / sample, srcH / sample) > maxDim * 2) {
+            sample *= 2
+        }
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
+        val raw = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, decodeOpts) }
+            ?: return@runCatching null
+        val largest = max(raw.width, raw.height)
+        if (largest <= maxDim) {
+            raw
+        } else {
+            val scale = maxDim.toFloat() / largest.toFloat()
+            val w = max(1, (raw.width * scale).roundToInt())
+            val h = max(1, (raw.height * scale).roundToInt())
+            Bitmap.createScaledBitmap(raw, w, h, true)
+        }
+    }.getOrNull()
+}
+
+internal fun encodeBitmapToDataUrl(bitmap: Bitmap, quality: Int = 75): String {
+    val out = ByteArrayOutputStream()
+    bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
+    val encoded = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+    return "data:image/jpeg;base64,$encoded"
+}
+
+internal fun decodeProfilePhoto(context: Context, rawPhotoUrl: String?): Bitmap? {
+    if (rawPhotoUrl.isNullOrBlank()) return null
+    val trimmed = rawPhotoUrl.trim()
+    return runCatching {
+        when {
+            trimmed.startsWith("data:image", ignoreCase = true) && trimmed.contains(",") -> {
+                val base64Part = trimmed.substringAfter(",")
+                val bytes = Base64.decode(base64Part, Base64.DEFAULT)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            }
+            trimmed.startsWith("file://") -> {
+                val path = Uri.parse(trimmed).path ?: return@runCatching null
+                BitmapFactory.decodeFile(path)
+            }
+            trimmed.startsWith("/") -> BitmapFactory.decodeFile(trimmed)
+            else -> decodeScaledBitmapFromUri(context, Uri.parse(trimmed), 256)
+        }
+    }.getOrNull()
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,16 +99,28 @@ fun ProfileScreen(
     var displayName by remember(user) { mutableStateOf(user?.name ?: "Owner Toko") }
     var email by remember(user) { mutableStateOf(user?.email ?: "-") }
     var roleLabel by remember(user) { mutableStateOf(user?.role?.name ?: "OWNER") }
-    var photoUri by remember { mutableStateOf<Uri?>(null) }
+    var photoPayload by remember { mutableStateOf<String?>(null) }
     var photoBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
 
+    val cacheFile = remember(email) { File(context.filesDir, "profile_photo_${email.hashCode()}.jpg") }
+
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        photoUri = uri
-        photoBitmap = uri?.let { selected ->
-            runCatching { context.contentResolver.openInputStream(selected)?.use(BitmapFactory::decodeStream) }.getOrNull()
+        if (uri != null) {
+            val bmp = decodeScaledBitmapFromUri(context, uri, 256)
+            if (bmp != null) {
+                photoBitmap = bmp
+                photoPayload = encodeBitmapToDataUrl(bmp)
+                runCatching {
+                    cacheFile.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+                }
+                errorMessage = null
+                statusMessage = "Foto dipilih. Tekan SIMPAN PERUBAHAN untuk menyimpan."
+            } else {
+                errorMessage = "Gagal membaca gambar yang dipilih"
+            }
         }
     }
 
@@ -60,7 +133,16 @@ fun ProfileScreen(
                 displayName = dto.name
                 email = dto.email
                 roleLabel = dto.role
+                val loaded = decodeProfilePhoto(context, dto.photoUrl)
+                if (loaded != null) {
+                    photoBitmap = loaded
+                    photoPayload = dto.photoUrl
+                } else if (cacheFile.exists()) {
+                    photoBitmap = runCatching { BitmapFactory.decodeFile(cacheFile.absolutePath) }.getOrNull()
+                }
             }
+        } else if (cacheFile.exists()) {
+            photoBitmap = runCatching { BitmapFactory.decodeFile(cacheFile.absolutePath) }.getOrNull()
         }
         loading = false
     }
@@ -159,10 +241,14 @@ fun ProfileScreen(
                         val res = runCatching {
                             ApiClient.service.updateProfile(
                                 "Bearer $t",
-                                ProfileUpdateRequest(name = trimmed, photoUrl = photoUri?.toString())
+                                ProfileUpdateRequest(name = trimmed, photoUrl = photoPayload)
                             )
                         }.getOrNull()
                         if (res?.isSuccessful == true) {
+                            val updatedUrl = res.body()?.photoUrl
+                            if (!updatedUrl.isNullOrBlank()) {
+                                decodeProfilePhoto(context, updatedUrl)?.let { photoBitmap = it }
+                            }
                             statusMessage = "Profil berhasil diperbarui"
                         } else {
                             errorMessage = res?.errorBody()?.string() ?: "Gagal memperbarui profil"

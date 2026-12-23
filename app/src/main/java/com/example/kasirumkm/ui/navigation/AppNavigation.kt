@@ -166,6 +166,7 @@ fun AppNavigation(
             composable(Route.More.value) {
                 MoreScreen(
                     user = user ?: return@composable,
+                    token = authToken,
                     onReceipts = { nav.navigate(Route.Receipts.value) },
                     onCustomers = { nav.navigate(Route.Customers.value) },
                     onCategories = { nav.navigate(Route.Categories.value) },

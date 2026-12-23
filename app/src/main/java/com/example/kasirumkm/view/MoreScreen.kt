@@ -1,5 +1,8 @@
 package com.example.kasirumkm.view
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -14,17 +17,41 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.example.kasirumkm.repositori.ApiClient
 import com.example.kasirumkm.repositori.TransactionStore
+import java.io.File
 import java.util.Calendar
 import java.util.Locale
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import com.example.kasirumkm.room.User
 import com.example.kasirumkm.room.UserRole
 import com.example.kasirumkm.ui.theme.*
 
 @Composable
-fun MoreScreen(user: User, onReceipts: () -> Unit, onCustomers: () -> Unit, onCategories: () -> Unit, onSuppliers: () -> Unit, onSalesReport: () -> Unit, onEmployees: () -> Unit, onExpenses: () -> Unit, onStockMovements: () -> Unit, onProfile: () -> Unit, onLogout: () -> Unit) {
+fun MoreScreen(user: User, token: String? = null, onReceipts: () -> Unit, onCustomers: () -> Unit, onCategories: () -> Unit, onSuppliers: () -> Unit, onSalesReport: () -> Unit, onEmployees: () -> Unit, onExpenses: () -> Unit, onStockMovements: () -> Unit, onProfile: () -> Unit, onLogout: () -> Unit) {
+    val context = LocalContext.current
+    var profilePhoto by remember { mutableStateOf<Bitmap?>(null) }
+    var displayName by remember(user) { mutableStateOf(user.name) }
+    LaunchedEffect(token, user.email) {
+        val cacheFile = File(context.filesDir, "profile_photo_${user.email.hashCode()}.jpg")
+        val t = token
+        if (t != null) {
+            val res = runCatching { ApiClient.service.profile("Bearer $t") }.getOrNull()
+            if (res?.isSuccessful == true) {
+                res.body()?.let { dto ->
+                    displayName = dto.name
+                    profilePhoto = decodeProfilePhoto(context, dto.photoUrl)
+                }
+            }
+        }
+        if (profilePhoto == null && cacheFile.exists()) {
+            profilePhoto = runCatching { BitmapFactory.decodeFile(cacheFile.absolutePath) }.getOrNull()
+        }
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp),
@@ -38,7 +65,7 @@ fun MoreScreen(user: User, onReceipts: () -> Unit, onCustomers: () -> Unit, onCa
             )
         }
         item {
-            ProfileCard(user)
+            ProfileCard(user.copy(name = displayName), profilePhoto)
         }
         item {
             SectionTitle("Toko")
@@ -87,7 +114,7 @@ fun MoreScreen(user: User, onReceipts: () -> Unit, onCustomers: () -> Unit, onCa
 }
 
 @Composable
-private fun ProfileCard(user: User) {
+private fun ProfileCard(user: User, photoBitmap: Bitmap? = null) {
     Card(
         modifier = Modifier
             .padding(horizontal = 16.dp)
@@ -104,12 +131,21 @@ private fun ProfileCard(user: User) {
                 shape = RoundedCornerShape(16.dp),
                 color = Color.White.copy(alpha = 0.2f)
             ) {
-                Icon(
-                    imageVector = Icons.Default.Person,
-                    contentDescription = "Profil pengguna",
-                    modifier = Modifier.padding(13.dp),
-                    tint = Color.White
-                )
+                if (photoBitmap != null) {
+                    Image(
+                        bitmap = photoBitmap.asImageBitmap(),
+                        contentDescription = "Foto profil pengguna",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Person,
+                        contentDescription = "Profil pengguna",
+                        modifier = Modifier.padding(13.dp),
+                        tint = Color.White
+                    )
+                }
             }
             Column {
                 Text(
