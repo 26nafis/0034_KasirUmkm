@@ -143,12 +143,40 @@ Minggu kelima berfokus pada penyelarasan integrasi aplikasi, penanganan error, o
 - **2026-12-05** — `5b8df45` — Dokumentasi SRS
 - **2026-12-05** — `7c7d6f3` — Perapihan akhir dan pemulihan source KasirUMKM
 
+### Week 6 (9–15 December 2026)
+
+Minggu keenam berfokus pada perbaikan otorisasi API kategori, perluasan kontrak `ApiService`, integrasi layar Kategori, Supplier, Profil, dan Pelanggan ke backend REST API, perhitungan laba bersih, serta aktivasi ekspor laporan CSV.
+
+- **2026-12-09** — Perbaikan header `Authorization` pada `GET api/categories` dan penambahan endpoint Kategori, Supplier, Pelanggan, dan Profil pada `ApiService.kt`
+- **2026-12-09** — Penyesuaian pemanggilan kategori terotorisasi dan `ExposedDropdownMenuAnchorType` pada `ProductFormScreen.kt`
+- **2026-12-10** — Integrasi `CategoryScreen.kt` ke backend REST API (daftar, cari, tambah, dan konfirmasi hapus)
+- **2026-12-11** — Integrasi `SupplierScreen.kt` ke backend REST API (daftar, cari, tambah, dan konfirmasi hapus)
+- **2026-12-11** — Integrasi `ProfileScreen.kt` ke endpoint profil, photo picker, serta validasi form ganti password
+- **2026-12-12** — Integrasi `CustomerScreen.kt` ke endpoint daftar dan pencarian pelanggan
+- **2026-12-13** — Integrasi `AddCustomerScreen.kt` ke endpoint simpan pelanggan baru
+- **2026-12-14** — Penyambungan parameter `token` & `user` pada `AppNavigation.kt` serta pembaruan ikon `AutoMirrored`
+- **2026-12-14** — Penambahan kartu Pengeluaran dan Laba Bersih (`Omzet Valid − Pengeluaran`) pada `SalesReportScreen.kt`
+- **2026-12-15** — Aktivasi fitur ekspor laporan penjualan ke berkas CSV pada `SalesReportScreen.kt`
+
+### Week 7 (16–23 December 2026)
+
+Minggu ketujuh berfokus pada penguatan penanganan error jaringan, pengelolaan hapus akun Kasir, penyimpanan struk lokal, penyelarasan filter 7 hari (RB-05), pembersihan repositori, penambahan unit test, serta validasi penuh build Gradle.
+
+- **2026-12-16** — Penambahan proteksi `runCatching` dan penanganan error jaringan pada `ExpenseStockScreens.kt`
+- **2026-12-17** — Penambahan tombol hapus akun Kasir dengan konfirmasi dan pembaruan ikon pada `EmployeeScreen.kt`
+- **2026-12-18** — Aktivasi aksi simpan/cetak ulang struk lokal pada `TransactionDetailScreen.kt`
+- **2026-12-19** — Aktivasi aksi simpan struk lokal dan pembaruan ikon pada `ReceiptScreen.kt`
+- **2026-12-20** — Penyelarasan filter 7 hari (RB-05) dan pembaruan ikon `AutoMirrored` pada `MoreScreen.kt`
+- **2026-12-20** — Pembersihan `package-lock.json` yang tidak terpakai dari repositori Android
+- **2026-12-21** — Pembersihan duplikasi folder `androidTest/com/example/a2kasirumkm`
+- **2026-12-22** — Penambahan unit test aturan bisnis `KasirUmkmBusinessRulesTest.kt`
+- **2026-12-22** — Penambahan unit test store & generator CSV `KasirUmkmStoreAndReportTest.kt`
+- **2026-12-23** — Validasi penuh `assembleDebug` & `testDebugUnitTest` serta pembaruan progres `README.md`
+
 ### Rencana Minggu Berikutnya
 
-- **6–12 Desember 2026** — Pengujian integrasi Android–API–MySQL dan perbaikan bug.
-- **13–19 Desember 2026** — Penyempurnaan UI/UX, validasi edge case, dan pengujian perangkat.
-- **20–26 Desember 2026** — Finalisasi dokumentasi, keamanan konfigurasi, dan uji regresi.
-- **27–29 Desember 2026** — Finalisasi aplikasi, review SRS, dan persiapan rilis.
+- **24–26 Desember 2026** — Uji regresi end-to-end dengan perangkat/emulator Android dan backend MySQL aktif, serta finalisasi keamanan konfigurasi.
+- **27–29 Desember 2026** — Finalisasi aplikasi, review SRS, dan persiapan rilis/demo akhir.
 
 ## Keamanan
 
