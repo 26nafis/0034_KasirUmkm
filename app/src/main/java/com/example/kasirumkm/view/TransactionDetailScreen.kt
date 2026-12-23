@@ -59,7 +59,7 @@ fun TransactionDetailScreen(token: String?, id: Long, onBack: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Card(shape = RoundedCornerShape(22.dp), elevation = CardDefaults.cardElevation(2.dp), modifier = Modifier.fillMaxWidth()) {
                 Column {
-                IndomaretStripeBar(height = 5.dp)
+                IndomaretStripeBar(bandHeight = 3.dp)
                 Column(Modifier.padding(20.dp)) {
                     Text("KASIRUMKM", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = IndomaretBlue)
                     Text("Struk Pembayaran", color = Color(0xFF667085))

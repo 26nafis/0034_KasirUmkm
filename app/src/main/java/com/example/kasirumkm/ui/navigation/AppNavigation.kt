@@ -15,8 +15,7 @@ import androidx.navigation.compose.*
 import com.example.kasirumkm.room.User
 import com.example.kasirumkm.repositori.TransactionStore
 import com.example.kasirumkm.ui.theme.IndomaretBlue
-import com.example.kasirumkm.ui.theme.IndomaretStripeBar
-import com.example.kasirumkm.ui.theme.IndomaretYellowSoft
+import com.example.kasirumkm.ui.theme.IndomaretYellow
 import com.example.kasirumkm.ui.theme.SecondaryText
 import com.example.kasirumkm.view.*
 import com.example.kasirumkm.repositori.ApiClient
@@ -69,29 +68,26 @@ fun AppNavigation(
     Scaffold(
         bottomBar = {
             if (showBottom) {
-                Column {
-                    IndomaretStripeBar(height = 3.dp)
-                    NavigationBar(containerColor = Color.White) {
-                        bottom.forEach { item ->
-                            NavigationBarItem(
-                                selected = current == item.route.value,
-                                onClick = {
-                                    nav.navigate(item.route.value) {
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                                icon = { Icon(item.icon, item.label) },
-                                label = { Text(item.label) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = IndomaretBlue,
-                                    selectedTextColor = IndomaretBlue,
-                                    indicatorColor = IndomaretYellowSoft,
-                                    unselectedIconColor = SecondaryText,
-                                    unselectedTextColor = SecondaryText
-                                )
+                NavigationBar(containerColor = Color.White, tonalElevation = 4.dp) {
+                    bottom.forEach { item ->
+                        NavigationBarItem(
+                            selected = current == item.route.value,
+                            onClick = {
+                                nav.navigate(item.route.value) {
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(item.icon, item.label) },
+                            label = { Text(item.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = IndomaretBlue,
+                                selectedTextColor = IndomaretBlue,
+                                indicatorColor = IndomaretYellow,
+                                unselectedIconColor = SecondaryText,
+                                unselectedTextColor = SecondaryText
                             )
-                        }
+                        )
                     }
                 }
             }

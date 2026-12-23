@@ -1,63 +1,100 @@
 package com.example.kasirumkm.view
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.kasirumkm.room.CartItem
-import com.example.kasirumkm.room.Product
+import androidx.compose.ui.unit.sp
 import com.example.kasirumkm.repositori.ApiClient
 import com.example.kasirumkm.repositori.CategoryStore
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
+import com.example.kasirumkm.room.CartItem
+import com.example.kasirumkm.room.Product
+import com.example.kasirumkm.ui.theme.*
+import java.util.Locale
+
+private fun formatCashierRupiah(value: Long): String =
+    "Rp" + String.format(Locale.US, "%,d", value).replace(',', '.')
 
 @Composable
-fun CashierScreen(token: String? = null, onPayment: (List<CartItem>, () -> Unit, (String) -> Unit) -> Unit) {
+fun CashierScreen(
+    token: String? = null,
+    onPayment: (List<CartItem>, () -> Unit, (String) -> Unit) -> Unit
+) {
+    val context = LocalContext.current
     var cart by remember { mutableStateOf(listOf<CartItem>()) }
+    var showCartSheet by remember { mutableStateOf(false) }
     var stockWarning by remember { mutableStateOf<String?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var paymentError by remember { mutableStateOf<String?>(null) }
     var search by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Semua") }
     var products by remember { mutableStateOf<List<Product>>(emptyList()) }
-    val scope = rememberCoroutineScope()
     val categories = listOf("Semua") + CategoryStore.categories
+
     LaunchedEffect(token) {
         if (token != null) {
             val result = runCatching { ApiClient.service.products("Bearer $token") }
             val response = result.getOrNull()
             if (response?.isSuccessful == true) {
                 products = response.body().orEmpty().map { dto ->
-                    Product(dto.id.toString(), dto.name, dto.code, dto.category ?: "Tanpa kategori", dto.price.toLong(), dto.stock)
+                    Product(
+                        dto.id.toString(),
+                        dto.name,
+                        dto.code,
+                        dto.category ?: "Tanpa kategori",
+                        dto.price.toLong(),
+                        dto.stock,
+                        dto.photoUrl
+                    )
                 }
                 loadError = null
             } else {
-                loadError = response?.errorBody()?.string() ?: result.exceptionOrNull()?.message ?: "Produk gagal dimuat"
+                loadError = response?.errorBody()?.string()
+                    ?: result.exceptionOrNull()?.message
+                    ?: "Produk gagal dimuat"
             }
         } else {
             loadError = "Sesi login tidak tersedia"
         }
     }
+
     val filteredProducts = products.filter { product ->
         (product.name.contains(search, ignoreCase = true) || product.code.contains(search, ignoreCase = true)) &&
             (selectedCategory == "Semua" || product.category == selectedCategory)
     }
     val total = cart.sumOf { it.product.price * it.quantity }
+    val totalItems = cart.sumOf { it.quantity }
 
-    fun addToCart(product: com.example.kasirumkm.room.Product) {
+    fun addToCart(product: Product) {
         val existing = cart.find { it.product.id == product.id }
         val currentQuantity = existing?.quantity ?: 0
         if (currentQuantity >= product.stock) {
-            stockWarning = "Stok ${product.name} hanya tersedia ${product.stock} unit. Pesanan tidak dapat ditambah lagi."
+            stockWarning = "Stok ${product.name} hanya tersedia ${product.stock} unit."
             return
         }
         stockWarning = null
@@ -87,135 +124,269 @@ fun CashierScreen(token: String? = null, onPayment: (List<CartItem>, () -> Unit,
     }
 
     Column(
-        Modifier
+        modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
-            .navigationBarsPadding()
+            .background(SurfaceGray)
     ) {
-        Text("Kasir", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Pilih barang untuk dimasukkan ke keranjang",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall
-        )
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = search,
-            onValueChange = { search = it },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Cari nama / kode produk...") },
-            singleLine = true
-        )
-        Spacer(Modifier.height(8.dp))
+        // Header Biru Indomaret + Pita Merah-Kuning
         Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(IndomaretBlue)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            categories.forEach { category ->
-                FilterChip(
-                    selected = selectedCategory == category,
-                    onClick = { selectedCategory = category },
-                    label = { Text(category, fontSize = 12.sp) }
-                )
-            }
-        }
-        loadError?.let { message ->
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
-                Text("Gagal memuat produk: $message", color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(12.dp))
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-        paymentError?.let { message ->
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
-                Text("Transaksi gagal: $message", color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(12.dp))
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-        stockWarning?.let { message ->
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "⚠ $message",
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.padding(12.dp)
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-        LazyVerticalGrid(
-            GridCells.Fixed(2),
-            Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            items(filteredProducts) { product ->
-                Card(onClick = { if (product.stock > 0) addToCart(product) }) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(product.name, maxLines = 2)
-                        Text("Rp${product.price}")
-                        Text(
-                            if (product.stock > 0) "Tersedia: ${product.stock} stok" else "Stok habis",
-                            color = if (product.stock > 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Button(
-                            onClick = { addToCart(product) },
-                            enabled = product.stock > 0
-                        ) { Text(if (product.stock > 0) "TAMBAH" else "HABIS") }
+            Text(
+                "Kasir",
+                color = Color.White,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            IconButton(onClick = { showCartSheet = !showCartSheet }) {
+                BadgedBox(
+                    badge = {
+                        if (totalItems > 0) {
+                            Badge(containerColor = IndomaretYellow, contentColor = DarkText) {
+                                Text(totalItems.toString(), fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
+                ) {
+                    Icon(Icons.Default.ShoppingCart, contentDescription = "Keranjang", tint = Color.White)
                 }
             }
         }
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) {
-                Text("Keranjang (${cart.sumOf { it.quantity }} barang)", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                if (cart.isEmpty()) {
-                    Text(
-                        "Belum ada barang dipilih",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 12.dp)
+        IndomaretStripeBar(bandHeight = 4.dp)
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White
+                ),
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Cari", tint = SecondaryText) },
+                placeholder = { Text("Cari produk...") },
+                singleLine = true
+            )
+
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                categories.forEach { category ->
+                    FilterChip(
+                        selected = selectedCategory == category,
+                        onClick = { selectedCategory = category },
+                        label = { Text(category, fontSize = 12.sp) }
                     )
-                } else {
+                }
+            }
+
+            loadError?.let { message ->
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
+                    Text("Gagal memuat produk: $message", color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(10.dp))
+                }
+            }
+            paymentError?.let { message ->
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
+                    Text("Transaksi gagal: $message", color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(10.dp))
+                }
+            }
+            stockWarning?.let { message ->
+                Card(colors = CardDefaults.cardColors(containerColor = IndomaretYellowSoft), modifier = Modifier.fillMaxWidth()) {
+                    Text(message, color = DarkText, modifier = Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
+            if (showCartSheet && cart.isNotEmpty()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(2.dp)
+                ) {
                     LazyColumn(
-                        modifier = Modifier.heightIn(max = 180.dp),
+                        modifier = Modifier
+                            .heightIn(max = 150.dp)
+                            .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(cart) { item ->
                             Row(
                                 Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(item.product.name, maxLines = 1)
-                                    Text("Rp${item.product.price} × ${item.quantity}")
+                                    Text(item.product.name, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${formatCashierRupiah(item.product.price)} × ${item.quantity}", color = SecondaryText, style = MaterialTheme.typography.bodySmall)
                                 }
-                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                    OutlinedButton(onClick = { changeQuantity(item.product.id, -1) }) { Text("−") }
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(item.quantity.toString())
-                                    Spacer(Modifier.width(4.dp))
-                                    OutlinedButton(onClick = { changeQuantity(item.product.id, 1) }) { Text("+") }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedButton(onClick = { changeQuantity(item.product.id, -1) }, contentPadding = PaddingValues(horizontal = 10.dp)) { Text("−") }
+                                    Text(item.quantity.toString(), modifier = Modifier.padding(horizontal = 8.dp), fontWeight = FontWeight.Bold)
+                                    OutlinedButton(onClick = { changeQuantity(item.product.id, 1) }, contentPadding = PaddingValues(horizontal = 10.dp)) { Text("+") }
                                 }
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Text("TOTAL Rp$total", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = {
-                        paymentError = null
-                        onPayment(cart, { cart = emptyList() }, { paymentError = it })
-                    },
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    enabled = cart.isNotEmpty()
-                ) { Text("BUAT TRANSAKSI") }
+            }
+
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(filteredProducts) { product ->
+                    val inCartQty = cart.find { it.product.id == product.id }?.quantity ?: 0
+                    val bmp = remember(product.photoUrl) { decodeProfilePhoto(context, product.photoUrl) }
+                    Card(
+                        onClick = { if (product.stock > 0) addToCart(product) },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    ) {
+                        Column(Modifier.padding(12.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(84.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(IndomaretBlueSoft),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (bmp != null) {
+                                    Image(
+                                        bitmap = bmp.asImageBitmap(),
+                                        contentDescription = product.name,
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Default.Inventory2,
+                                        contentDescription = null,
+                                        tint = IndomaretBlue,
+                                        modifier = Modifier.size(34.dp)
+                                    )
+                                }
+                                if (inCartQty > 0) {
+                                    Surface(
+                                        color = IndomaretYellow,
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(6.dp)
+                                    ) {
+                                        Text(
+                                            "${inCartQty}x",
+                                            color = DarkText,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.sp,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                product.name,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.Medium,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = DarkText
+                            )
+                            Text(
+                                if (product.stock > 0) "Stok: ${product.stock}" else "Stok habis",
+                                color = if (product.stock > 0) SecondaryText else IndomaretRed,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    formatCashierRupiah(product.price),
+                                    fontWeight = FontWeight.Bold,
+                                    color = DarkText,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Surface(
+                                    color = if (product.stock > 0) IndomaretBlue else BorderGray,
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clickable(enabled = product.stock > 0) { addToCart(product) }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            Icons.Default.Add,
+                                            contentDescription = "Tambah",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bilah Checkout Biru Indomaret dengan tombol BAYAR Merah Indomaret
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(IndomaretBlue)
+                .clickable(enabled = cart.isNotEmpty()) { showCartSheet = !showCartSheet }
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "$totalItems Item • Total ${formatCashierRupiah(total)}",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium
+                )
+                if (cart.isNotEmpty()) {
+                    Text(
+                        text = if (showCartSheet) "Ketuk untuk tutup rincian" else "Ketuk untuk ubah keranjang",
+                        color = Color.White.copy(alpha = 0.8f),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+            Button(
+                onClick = {
+                    paymentError = null
+                    onPayment(cart, { cart = emptyList(); showCartSheet = false }, { paymentError = it })
+                },
+                enabled = cart.isNotEmpty(),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = IndomaretRed,
+                    contentColor = Color.White,
+                    disabledContainerColor = IndomaretRed.copy(alpha = 0.45f)
+                )
+            ) {
+                Text("BAYAR", fontWeight = FontWeight.Bold)
             }
         }
     }

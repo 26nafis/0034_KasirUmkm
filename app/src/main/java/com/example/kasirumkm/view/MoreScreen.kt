@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -16,11 +17,14 @@ import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.kasirumkm.repositori.ApiClient
 import com.example.kasirumkm.repositori.TransactionStore
@@ -53,90 +57,112 @@ fun MoreScreen(user: User, token: String? = null, onReceipts: () -> Unit, onCust
         }
     }
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SurfaceGray),
         contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text(
-                text = "Lainnya",
-                modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 8.dp),
-                style = MaterialTheme.typography.headlineSmall
-            )
+            Column {
+                ProfileCard(user.copy(name = displayName), profilePhoto)
+                IndomaretStripeBar(bandHeight = 4.dp)
+            }
         }
         item {
-            ProfileCard(user.copy(name = displayName), profilePhoto)
-        }
-        item {
-            SectionTitle("Toko")
-        }
-        item {
-            MoreItem("Pelanggan", Icons.Default.PeopleAlt, onClick = onCustomers)
-        }
-        item {
-            MoreItem("Riwayat Struk", Icons.AutoMirrored.Filled.ReceiptLong, onClick = onReceipts)
-        }
-        if (user.role == UserRole.OWNER) {
-            item {
-                SectionTitle("Manajemen")
+            Card(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column {
+                    MoreMenuRow("Pelanggan", Icons.Default.PeopleAlt, onClick = onCustomers)
+                    HorizontalDivider(color = BorderGray)
+                    MoreMenuRow("Riwayat Struk", Icons.AutoMirrored.Filled.ReceiptLong, onClick = onReceipts)
+                    if (user.role == UserRole.OWNER) {
+                        HorizontalDivider(color = BorderGray)
+                        MoreMenuRow("Kategori Produk", Icons.Default.Category, onClick = onCategories)
+                        HorizontalDivider(color = BorderGray)
+                        MoreMenuRow("Supplier", Icons.Default.LocalShipping, onClick = onSuppliers)
+                        HorizontalDivider(color = BorderGray)
+                        MoreMenuRow("Laporan Penjualan", Icons.Default.BarChart, onClick = onSalesReport)
+                        HorizontalDivider(color = BorderGray)
+                        MoreMenuRow("Pengeluaran", Icons.Default.Payments, onClick = onExpenses)
+                        HorizontalDivider(color = BorderGray)
+                        MoreMenuRow("Riwayat Stok", Icons.Default.History, onClick = onStockMovements)
+                        HorizontalDivider(color = BorderGray)
+                        MoreMenuRow("Kelola Karyawan", Icons.Default.People, onClick = onEmployees)
+                        HorizontalDivider(color = BorderGray)
+                        MoreMenuRow("Profil & Pengaturan", Icons.Default.Settings, onClick = onProfile)
+                    }
+                }
             }
-            item { MoreItem("Kategori", Icons.Default.Category, onClick = onCategories) }
-            item { MoreItem("Supplier", Icons.Default.LocalShipping, onClick = onSuppliers) }
-            item { MoreItem("Laporan Penjualan", Icons.Default.BarChart, onClick = onSalesReport) }
-            item { MoreItem("Pengeluaran", Icons.Default.Payments, onClick = onExpenses) }
-            item { MoreItem("Riwayat Stok", Icons.Default.History, onClick = onStockMovements) }
-            item { MoreItem("Kelola Karyawan", Icons.Default.People, onClick = onEmployees) }
         }
-        if (user.role == UserRole.OWNER) {
-            item {
-                SectionTitle("Akun")
-            }
-            item {
-                MoreItem("Profil & Ganti Password", Icons.Default.Lock, onClick = onProfile)
-            }
-        } else {
-            item {
-                SectionTitle("Akun")
-            }
+        if (user.role != UserRole.OWNER) {
             item {
                 Text(
-                    "Profil dan ganti password hanya dapat diakses Owner",
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    "Menu manajemen dan profil hanya dapat diakses Owner",
+                    modifier = Modifier.padding(horizontal = 20.dp),
                     color = SecondaryText,
                     style = MaterialTheme.typography.bodySmall
                 )
             }
         }
         item {
-            MoreItem("Keluar", Icons.AutoMirrored.Filled.Logout, color = ErrorRed, onClick = onLogout)
+            Button(
+                onClick = onLogout,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = IndomaretRed,
+                    contentColor = Color.White
+                ),
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .fillMaxWidth()
+                    .height(50.dp)
+            ) {
+                Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Keluar", fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
 
 @Composable
 private fun ProfileCard(user: User, photoBitmap: Bitmap? = null) {
-    Card(
+    Column(
         modifier = Modifier
-            .padding(horizontal = 16.dp)
-            .fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = PrimaryBlue)
+            .fillMaxWidth()
+            .background(IndomaretBlue)
+            .padding(horizontal = 20.dp, vertical = 18.dp)
     ) {
-        Column {
+        Text(
+            text = "Lainnya & Profil",
+            color = Color.White,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(14.dp))
         Row(
-            modifier = Modifier.padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Surface(
-                modifier = Modifier.size(52.dp),
-                shape = RoundedCornerShape(16.dp),
-                color = Color.White.copy(alpha = 0.2f)
+                modifier = Modifier.size(56.dp),
+                shape = CircleShape,
+                color = Color.White.copy(alpha = 0.22f)
             ) {
                 if (photoBitmap != null) {
                     Image(
                         bitmap = photoBitmap.asImageBitmap(),
                         contentDescription = "Foto profil pengguna",
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape),
                         contentScale = ContentScale.Crop
                     )
                 } else {
@@ -152,62 +178,33 @@ private fun ProfileCard(user: User, photoBitmap: Bitmap? = null) {
                 Text(
                     text = user.name,
                     color = Color.White,
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = user.email,
-                    color = Color.White.copy(alpha = 0.8f),
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = if (user.role == UserRole.OWNER) "Pemilik Toko" else "Kasir",
-                    color = IndomaretYellow,
+                    text = if (user.role == UserRole.OWNER) "Owner Toko" else "Kasir",
+                    color = Color.White.copy(alpha = 0.85f),
                     style = MaterialTheme.typography.bodySmall
                 )
             }
         }
-        IndomaretStripeBar(height = 5.dp)
-        }
     }
 }
 
 @Composable
-private fun SectionTitle(title: String) {
-    Text(
-        text = title,
-        modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 2.dp),
-        color = SecondaryText,
-        style = MaterialTheme.typography.labelLarge
-    )
-}
-
-@Composable
-private fun MoreItem(
+private fun MoreMenuRow(
     title: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    color: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit
 ) {
-    Surface(
+    ListItem(
+        headlineContent = { Text(title, color = DarkText, fontWeight = FontWeight.Medium) },
+        leadingContent = { Icon(icon, contentDescription = title, tint = DarkText) },
+        trailingContent = { Icon(Icons.Default.ChevronRight, contentDescription = "Buka $title", tint = SecondaryText) },
         modifier = Modifier
-            .padding(horizontal = 16.dp)
             .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface
-    ) {
-        ListItem(
-            headlineContent = { Text(title, color = color) },
-            leadingContent = {
-                Icon(icon, contentDescription = title, tint = color)
-            },
-            trailingContent = {
-                Icon(Icons.Default.ChevronRight, contentDescription = "Buka $title")
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
+            .clickable(onClick = onClick)
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
