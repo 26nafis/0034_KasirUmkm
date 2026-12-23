@@ -26,7 +26,10 @@ fun DashboardScreen(user: User, token: String? = null) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            WelcomeHeader(user)
+            Column {
+                WelcomeHeader(user)
+                IndomaretStripeBar(height = 6.dp)
+            }
         }
         item {
             Row(

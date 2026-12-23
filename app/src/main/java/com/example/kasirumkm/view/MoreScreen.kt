@@ -122,6 +122,7 @@ private fun ProfileCard(user: User, photoBitmap: Bitmap? = null) {
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = PrimaryBlue)
     ) {
+        Column {
         Row(
             modifier = Modifier.padding(18.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -161,10 +162,12 @@ private fun ProfileCard(user: User, photoBitmap: Bitmap? = null) {
                 )
                 Text(
                     text = if (user.role == UserRole.OWNER) "Pemilik Toko" else "Kasir",
-                    color = Color.White.copy(alpha = 0.8f),
+                    color = IndomaretYellow,
                     style = MaterialTheme.typography.bodySmall
                 )
             }
+        }
+        IndomaretStripeBar(height = 5.dp)
         }
     }
 }

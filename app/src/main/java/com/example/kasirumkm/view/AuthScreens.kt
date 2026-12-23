@@ -2,6 +2,7 @@ package com.example.kasirumkm.view
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,9 +11,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -22,9 +25,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import com.example.kasirumkm.ui.theme.IndomaretBlue
+import com.example.kasirumkm.ui.theme.IndomaretStripeBar
+import com.example.kasirumkm.ui.theme.IndomaretYellow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,16 +68,35 @@ fun LoginScreen(
         verticalArrangement = Arrangement.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = "LOGO",
+            Surface(
+                modifier = Modifier.size(92.dp),
+                shape = RoundedCornerShape(22.dp),
+                color = IndomaretBlue,
+                shadowElevation = 4.dp
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.ShoppingCart,
+                        contentDescription = "Logo KasirUMKM",
+                        tint = IndomaretYellow,
+                        modifier = Modifier.size(48.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            IndomaretStripeBar(
+                height = 6.dp,
                 modifier = Modifier
-                    .size(100.dp)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(35.dp)
+                    .fillMaxWidth(0.55f)
+                    .clip(RoundedCornerShape(4.dp))
             )
-
-            Spacer(modifier = Modifier.height(24.dp))
-            Text("KasirUMKM", style = MaterialTheme.typography.headlineMedium)
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                "KasirUMKM",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = IndomaretBlue
+            )
             Text(
                 "Masuk untuk mulai berjualan",
                 color = MaterialTheme.colorScheme.onSurfaceVariant

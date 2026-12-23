@@ -13,6 +13,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.kasirumkm.repositori.ApiClient
 import com.example.kasirumkm.repositori.TransactionDetailDto
+import com.example.kasirumkm.ui.theme.IndomaretBlue
+import com.example.kasirumkm.ui.theme.IndomaretStripeBar
+import com.example.kasirumkm.ui.theme.SurfaceGray
 import java.io.File
 import java.text.NumberFormat
 import java.util.Locale
@@ -43,7 +46,7 @@ fun TransactionDetailScreen(token: String?, id: Long, onBack: () -> Unit) {
     }
     val rupiah = remember { NumberFormat.getCurrencyInstance(Locale("id", "ID")) }
     rupiah.maximumFractionDigits = 0
-    Column(Modifier.fillMaxSize().background(Color(0xFFF5F7FB)).padding(horizontal = 18.dp)) {
+    Column(Modifier.fillMaxSize().background(SurfaceGray).padding(horizontal = 18.dp)) {
         TextButton(onClick = onBack, modifier = Modifier.padding(top = 6.dp)) { Text("← Kembali") }
         if (error != null) {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
@@ -55,8 +58,10 @@ fun TransactionDetailScreen(token: String?, id: Long, onBack: () -> Unit) {
             Text("Ringkasan transaksi", color = Color(0xFF667085))
             Spacer(Modifier.height(16.dp))
             Card(shape = RoundedCornerShape(22.dp), elevation = CardDefaults.cardElevation(2.dp), modifier = Modifier.fillMaxWidth()) {
+                Column {
+                IndomaretStripeBar(height = 5.dp)
                 Column(Modifier.padding(20.dp)) {
-                    Text("KASIRUMKM", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFF2563EB))
+                    Text("KASIRUMKM", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = IndomaretBlue)
                     Text("Struk Pembayaran", color = Color(0xFF667085))
                     HorizontalDivider(Modifier.padding(vertical = 14.dp))
                     Text(t.number, fontWeight = FontWeight.SemiBold)
@@ -76,10 +81,11 @@ Text("${item.quantity} x ${rupiah.format(item.price)}", color = Color(0xFF667085
                     }
                     HorizontalDivider(Modifier.padding(vertical = 12.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Total Pembayaran", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-Text(rupiah.format(t.total), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFF2563EB)) }
+Text(rupiah.format(t.total), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = IndomaretBlue) }
                     Spacer(Modifier.height(10.dp))
                     Text("Kasir: ${t.cashier ?: "-"}", color = Color(0xFF667085))
                     Text("Pelanggan: ${t.customer ?: "Umum"}", color = Color(0xFF667085))
+                }
                 }
             }
             Spacer(Modifier.height(16.dp))
