@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Produksi wajib HTTPS secara default -->
+    <base-config cleartextTrafficPermitted="false" />
+    <!-- Cleartext HTTP hanya diizinkan untuk host pengembangan lokal & emulator -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>
