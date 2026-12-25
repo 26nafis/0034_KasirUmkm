@@ -30,6 +30,9 @@ fun KasirUmkmApp() {
                 user = loggedInUser
             }
         },
-        onLogout = { user = null }
+        onLogout = {
+            authToken = null
+            user = null
+        }
     )
 }
