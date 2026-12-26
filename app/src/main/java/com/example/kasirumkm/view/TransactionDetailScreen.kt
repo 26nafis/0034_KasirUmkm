@@ -44,7 +44,7 @@ fun TransactionDetailScreen(token: String?, id: Long, onBack: () -> Unit) {
             }
         }
     }
-    val rupiah = remember { NumberFormat.getCurrencyInstance(Locale("id", "ID")) }
+    val rupiah = remember { NumberFormat.getCurrencyInstance(Locale.forLanguageTag("id-ID")) }
     rupiah.maximumFractionDigits = 0
     Column(Modifier.fillMaxSize().background(SurfaceGray).padding(horizontal = 18.dp)) {
         TextButton(onClick = onBack, modifier = Modifier.padding(top = 6.dp)) { Text("← Kembali") }
