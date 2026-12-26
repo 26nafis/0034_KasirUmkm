@@ -22,7 +22,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.kasirumkm.room.*
 import com.example.kasirumkm.repositori.CategoryStore
+import com.example.kasirumkm.ui.theme.IndomaretBlue
+import com.example.kasirumkm.ui.theme.IndomaretStripeBar
 import com.example.kasirumkm.ui.theme.PrimaryBlue
+import com.example.kasirumkm.ui.theme.SurfaceGray
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import kotlinx.coroutines.launch
 
 val sampleProducts = mutableStateListOf(
@@ -61,6 +66,7 @@ fun ProductListScreen(
     var stockPhotoUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var stockPhotoBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var stockError by remember { mutableStateOf<String?>(null) }
+    var deleteError by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val stockPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -86,21 +92,38 @@ fun ProductListScreen(
             }
         }
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
+        Column(Modifier.padding(padding).fillMaxSize().background(SurfaceGray)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .background(IndomaretBlue)
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Produk", style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    "Produk",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
                 if (!isOwner) {
                     Text(
-                        "Mode Kasir: Cari produk",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        "Mode Kasir",
+                        color = Color.White.copy(alpha = 0.85f),
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
+            }
+            IndomaretStripeBar(bandHeight = 4.dp)
+            Spacer(Modifier.height(10.dp))
+            deleteError?.let { msg ->
+                Text(
+                    msg,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
             OutlinedTextField(
                 value = search,
@@ -148,8 +171,29 @@ fun ProductListScreen(
             text = { Text("Yakin ingin menghapus ${product.name}?") },
             confirmButton = {
                 TextButton(onClick = {
-                    sampleProducts.removeAll { it.id == product.id }
-                    deleteProduct = null
+                    val t = token
+                    if (t == null) {
+                        deleteError = "Sesi login tidak tersedia"
+                        deleteProduct = null
+                    } else {
+                        scope.launch {
+                            val res = runCatching {
+                                com.example.kasirumkm.repositori.ApiClient.service.deleteProduct("Bearer $t", product.id.toLong())
+                            }.getOrNull()
+                            deleteProduct = null
+                            if (res?.isSuccessful == true) {
+                                deleteError = null
+                                val refreshed = runCatching {
+                                    com.example.kasirumkm.repositori.ApiClient.service.products("Bearer $t")
+                                }.getOrNull()?.body().orEmpty()
+                                apiProducts = refreshed.map { dto ->
+                                    Product(dto.id.toString(), dto.name, dto.code, dto.category ?: "Tanpa kategori", dto.price.toLong(), dto.stock, dto.photoUrl)
+                                }
+                            } else {
+                                deleteError = res?.errorBody()?.string() ?: "Produk tidak dapat dihapus (kemungkinan sudah dipakai transaksi)"
+                            }
+                        }
+                    }
                 }) { Text("HAPUS", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
