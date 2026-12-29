@@ -24,20 +24,33 @@ import com.example.kasirumkm.room.*
 import com.example.kasirumkm.repositori.CategoryDto
 import com.example.kasirumkm.repositori.CategoryStore
 import com.example.kasirumkm.repositori.ProductRequest
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import com.example.kasirumkm.ui.theme.BorderGray
 import com.example.kasirumkm.ui.theme.CrudAlertDialog
 import com.example.kasirumkm.ui.theme.CrudAlertState
 import com.example.kasirumkm.ui.theme.DarkText
 import com.example.kasirumkm.ui.theme.IndomaretBlue
+import com.example.kasirumkm.ui.theme.IndomaretBlueSoft
 import com.example.kasirumkm.ui.theme.IndomaretFormDialog
+import com.example.kasirumkm.ui.theme.IndomaretRed
 import com.example.kasirumkm.ui.theme.IndomaretStripeBar
+import com.example.kasirumkm.ui.theme.IndomaretYellow
+import com.example.kasirumkm.ui.theme.IndomaretYellowSoft
 import com.example.kasirumkm.ui.theme.PrimaryBlue
 import com.example.kasirumkm.ui.theme.SecondaryText
+import com.example.kasirumkm.ui.theme.SuccessGreen
 import com.example.kasirumkm.ui.theme.SurfaceGray
 import com.example.kasirumkm.ui.theme.parseCrudError
-import androidx.compose.foundation.shape.RoundedCornerShape
+import java.util.Locale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import kotlinx.coroutines.launch
+
+private fun formatProductRupiah(value: Long): String =
+    "Rp" + String.format(Locale.US, "%,d", value).replace(',', '.')
 
 val sampleProducts = mutableStateListOf(
     Product("1", "Kopi Susu Gula Aren", "MNM-001", "Minuman", 15000, 48),
@@ -137,29 +150,49 @@ fun ProductListScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    "Produk",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-                if (!isOwner) {
+                Column {
                     Text(
-                        "Mode Kasir",
+                        "Produk",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Text(
+                        if (isOwner) "Kelola katalog, harga, & stok" else "Mode Kasir • Lihat katalog",
                         color = Color.White.copy(alpha = 0.85f),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
+                Surface(
+                    color = IndomaretYellow,
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text(
+                        text = "${filtered.size} Produk",
+                        color = DarkText,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                    )
+                }
             }
             IndomaretStripeBar(bandHeight = 4.dp)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             deleteError?.let { msg ->
-                Text(
-                    msg,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.bodySmall
-                )
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFDECEC)),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        msg,
+                        color = IndomaretRed,
+                        modifier = Modifier.padding(12.dp),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
             OutlinedTextField(
                 value = search,
@@ -167,48 +200,86 @@ fun ProductListScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                placeholder = { Text("Cari nama / kode produk...") },
-                leadingIcon = { Icon(Icons.Default.Search, "Cari") },
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White
+                ),
+                placeholder = { Text("Cari nama atau kode produk...") },
+                leadingIcon = { Icon(Icons.Default.Search, "Cari", tint = SecondaryText) },
                 singleLine = true
             )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 categories.forEach {
                     FilterChip(
                         selected = category == it,
                         onClick = { category = it },
-                        label = { Text(it) }
+                        label = { Text(it, fontWeight = if (category == it) FontWeight.Bold else FontWeight.Normal) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = IndomaretBlue,
+                            selectedLabelColor = Color.White,
+                            containerColor = Color.White
+                        )
                     )
                 }
             }
-            LazyColumn { items(filtered) { product ->
-                ProductRow(
-                    product = product,
-                    onAddStock = {
-                        selectedProduct = product
-                        stockInput = ""
-                    },
-                    onEdit = {
-                        if (isOwner) {
-                            editProduct = product
-                            editCode = product.code
-                            editName = product.name
-                            editPrice = product.price.toString()
-                            val matchedCategory = apiCategories.find { it.name.equals(product.category, ignoreCase = true) }
-                            editCategoryId = matchedCategory?.id
-                            editCategoryName = matchedCategory?.name ?: "Tanpa kategori"
-                            editError = null
-                        }
-                    },
-                    onDelete = { if (isOwner) deleteProduct = product },
-                    showManagementActions = isOwner
-                )
-            } }
+            if (filtered.isEmpty()) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(Icons.Default.Inventory2, contentDescription = null, tint = SecondaryText, modifier = Modifier.size(40.dp))
+                        Spacer(Modifier.height(8.dp))
+                        Text("Produk tidak ditemukan", fontWeight = FontWeight.SemiBold, color = DarkText)
+                        Text("Ubah kata kunci pencarian atau tambah produk baru.", style = MaterialTheme.typography.bodySmall, color = SecondaryText)
+                    }
+                }
+            } else {
+                LazyColumn(
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(filtered, key = { it.id }) { product ->
+                        ProductRow(
+                            product = product,
+                            onAddStock = {
+                                selectedProduct = product
+                                stockInput = ""
+                            },
+                            onEdit = {
+                                if (isOwner) {
+                                    editProduct = product
+                                    editCode = product.code
+                                    editName = product.name
+                                    editPrice = product.price.toString()
+                                    val matchedCategory = apiCategories.find { it.name.equals(product.category, ignoreCase = true) }
+                                    editCategoryId = matchedCategory?.id
+                                    editCategoryName = matchedCategory?.name ?: "Tanpa kategori"
+                                    editError = null
+                                }
+                            },
+                            onDelete = { if (isOwner) deleteProduct = product },
+                            showManagementActions = isOwner
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -471,71 +542,154 @@ private fun ProductRow(
     onDelete: () -> Unit,
     showManagementActions: Boolean
 ) {
-    ListItem(
-        leadingContent = {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center
+    val context = LocalContext.current
+    val bitmap = remember(product.photoUrl) {
+        decodeProfilePhoto(context, product.photoUrl)
+    }
+    val stockColor = when {
+        product.stock <= 0 -> IndomaretRed
+        product.stock <= 5 -> Color(0xFFB45309)
+        else -> SuccessGreen
+    }
+    val stockBg = when {
+        product.stock <= 0 -> Color(0xFFFDECEC)
+        product.stock <= 5 -> IndomaretYellowSoft
+        else -> Color(0xFFE7F6EC)
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                val context = LocalContext.current
-                val bitmap = remember(product.photoUrl) {
-                    decodeProfilePhoto(context, product.photoUrl)
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(IndomaretBlueSoft),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = "Foto ${product.name}",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Icon(
+                            Icons.Default.Inventory2,
+                            contentDescription = null,
+                            tint = IndomaretBlue,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
                 }
-                if (bitmap != null) {
-                    Image(bitmap = bitmap.asImageBitmap(), contentDescription = "Foto ${product.name}", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                } else {
-                    Text("IMG")
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = product.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = DarkText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${product.code} • ${product.category}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SecondaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = formatProductRupiah(product.price),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = IndomaretBlue
+                        )
+                        Surface(
+                            color = stockBg,
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = if (product.stock > 0) "Stok ${product.stock}" else "Stok Habis",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = stockColor,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
                 }
             }
-        },
-        headlineContent = { Text(product.name) },
-        supportingContent = {
-            Text("${product.code} • Stok ${product.stock}")
-        },
-        trailingContent = {
-            Column(horizontalAlignment = Alignment.End) {
-                Text("Rp${product.price}")
-                if (showManagementActions) {
-                    Spacer(Modifier.height(4.dp))
+
+            if (showManagementActions) {
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider(color = BorderGray)
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Button(
                         onClick = onAddStock,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        modifier = Modifier.height(36.dp)
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = IndomaretBlue,
+                            contentColor = Color.White
+                        ),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .weight(1.25f)
+                            .height(38.dp)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Tambah Stok")
+                        Text("Stok", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        OutlinedButton(
-                            onClick = onEdit,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            modifier = Modifier.height(36.dp)
-                        ) {
-                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Ubah")
-                        }
-                        OutlinedButton(
-                            onClick = onDelete,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            modifier = Modifier.height(36.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
-                            )
-                        ) {
-                            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Hapus")
-                        }
+                    OutlinedButton(
+                        onClick = onEdit,
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(38.dp)
+                    ) {
+                        Icon(Icons.Default.Edit, contentDescription = null, tint = IndomaretBlue, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Ubah", fontSize = 12.sp, color = IndomaretBlue, fontWeight = FontWeight.SemiBold)
+                    }
+                    OutlinedButton(
+                        onClick = onDelete,
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(38.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = IndomaretRed
+                        )
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Hapus", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
         }
-    )
-    HorizontalDivider()
+    }
 }
 
