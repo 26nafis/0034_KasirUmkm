@@ -47,7 +47,17 @@ data class ProductDto(
     val stock: Int,
     @SerializedName("photo_url") val photoUrl: String? = null
 )
-data class EmployeeRequest(val name: String, val email: String, val password: String)
+data class EmployeeRequest(
+    val name: String,
+    val email: String,
+    val password: String,
+    val photoUrl: String? = null
+)
+data class EmployeeUpdateRequest(
+    val name: String? = null,
+    val password: String? = null,
+    val photoUrl: String? = null
+)
 data class StockRequest(
     val quantity: Int,
     @SerializedName("photoUrl") val photoUrl: String? = null,
@@ -70,8 +80,20 @@ data class ProductMutationResponse(
     val price: Double,
     val stock: Int
 )
-data class EmployeeDto(val id: Long, val name: String, val email: String, val role: String)
-data class EmployeeResponse(val id: Long, val name: String, val email: String, val role: String)
+data class EmployeeDto(
+    val id: Long,
+    val name: String,
+    val email: String,
+    val role: String,
+    val photoUrl: String? = null
+)
+data class EmployeeResponse(
+    val id: Long,
+    val name: String,
+    val email: String,
+    val role: String,
+    val photoUrl: String? = null
+)
 data class TransactionItemRequest(val productId: Long, val quantity: Int)
 data class TransactionRequest(
     val items: List<TransactionItemRequest>,
@@ -232,6 +254,13 @@ interface ApiService {
         @Header("Authorization") token: String,
         @Body request: EmployeeRequest
     ): Response<EmployeeResponse>
+
+    @PUT("api/employees/{id}")
+    suspend fun updateEmployee(
+        @Header("Authorization") token: String,
+        @Path("id") id: Long,
+        @Body request: EmployeeUpdateRequest
+    ): Response<EmployeeDto>
 
     @DELETE("api/employees/{id}")
     suspend fun deleteEmployee(

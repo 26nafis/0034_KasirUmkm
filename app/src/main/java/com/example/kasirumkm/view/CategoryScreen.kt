@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,6 +23,8 @@ import kotlinx.coroutines.launch
 fun CategoryScreen(token: String? = null, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var showDialog by remember { mutableStateOf(false) }
+    var editTarget by remember { mutableStateOf<CategoryDto?>(null) }
+    var editName by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<CategoryDto?>(null) }
     var name by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
@@ -94,8 +97,16 @@ fun CategoryScreen(token: String? = null, onBack: () -> Unit) {
                         ListItem(
                             headlineContent = { Text(item.name) },
                             trailingContent = {
-                                IconButton(onClick = { deleteTarget = item }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Hapus kategori")
+                                Row {
+                                    IconButton(onClick = {
+                                        editTarget = item
+                                        editName = item.name
+                                    }) {
+                                        Icon(Icons.Default.Edit, contentDescription = "Ubah kategori")
+                                    }
+                                    IconButton(onClick = { deleteTarget = item }) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Hapus kategori")
+                                    }
                                 }
                             }
                         )
@@ -151,6 +162,52 @@ fun CategoryScreen(token: String? = null, onBack: () -> Unit) {
             },
             dismissButton = {
                 TextButton(onClick = { showDialog = false }) { Text("BATAL") }
+            }
+        )
+    }
+
+    editTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { editTarget = null },
+            title = { Text("Ubah Kategori") },
+            text = {
+                OutlinedTextField(
+                    value = editName,
+                    onValueChange = { editName = it },
+                    label = { Text("Nama Kategori") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val trimmed = editName.trim()
+                    if (trimmed.isBlank()) {
+                        errorMessage = "Nama kategori wajib diisi"
+                        return@TextButton
+                    }
+                    val t = token
+                    if (t == null) {
+                        val idx = CategoryStore.categories.indexOfFirst { it.equals(target.name, true) }
+                        if (idx >= 0) CategoryStore.categories[idx] = trimmed
+                        editTarget = null
+                        reload()
+                    } else {
+                        scope.launch {
+                            val res = runCatching {
+                                ApiClient.service.updateCategory("Bearer $t", target.id, CategoryRequest(trimmed))
+                            }.getOrNull()
+                            if (res?.isSuccessful == true) {
+                                editTarget = null
+                                reload()
+                            } else {
+                                errorMessage = res?.errorBody()?.string() ?: "Gagal mengubah kategori"
+                            }
+                        }
+                    }
+                }) { Text("SIMPAN") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editTarget = null }) { Text("BATAL") }
             }
         )
     }

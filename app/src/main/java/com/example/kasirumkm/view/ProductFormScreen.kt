@@ -37,12 +37,20 @@ fun ProductFormScreen(token: String?, onBack: () -> Unit) {
     var price by remember { mutableStateOf("") }
     var stock by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var photoUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var photoPayload by remember { mutableStateOf<String?>(null) }
     var photoBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     val context = LocalContext.current
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        photoUri = uri
-        photoBitmap = uri?.let { runCatching { context.contentResolver.openInputStream(it)?.use(BitmapFactory::decodeStream) }.getOrNull() }
+        if (uri != null) {
+            val bmp = decodeScaledBitmapFromUri(context, uri, 256)
+            if (bmp != null) {
+                photoBitmap = bmp
+                photoPayload = encodeBitmapToDataUrl(bmp)
+                errorMessage = null
+            } else {
+                errorMessage = "Gagal membaca foto produk"
+            }
+        }
     }
 
     Scaffold(
@@ -67,10 +75,16 @@ fun ProductFormScreen(token: String?, onBack: () -> Unit) {
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (photoUri != null) {
-                        photoBitmap?.let { Image(bitmap = it.asImageBitmap(), contentDescription = "Foto produk", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                    val bmp = photoBitmap
+                    if (bmp != null) {
+                        Image(bitmap = bmp.asImageBitmap(), contentDescription = "Foto produk", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     } else {
                         TextButton(onClick = { photoPicker.launch("image/*") }) { Text("PILIH FOTO PRODUK") }
+                    }
+                }
+                if (photoBitmap != null) {
+                    TextButton(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+                        Text("GANTI FOTO PRODUK")
                     }
                 }
             }
@@ -106,7 +120,7 @@ expanded = false })
                                 errorMessage = "Sesi login tidak tersedia"
                             } else {
                                 scope.launch {
-                                    val response = runCatching { ApiClient.service.createProduct("Bearer $currentToken", ProductRequest(code.trim(), name.trim(), categories.firstOrNull { it.name == category }?.id, priceValue.toDouble(), stockValue, photoUri?.toString())) }.getOrNull()
+                                    val response = runCatching { ApiClient.service.createProduct("Bearer $currentToken", ProductRequest(code.trim(), name.trim(), categories.firstOrNull { it.name == category }?.id, priceValue.toDouble(), stockValue, photoPayload)) }.getOrNull()
                                     if (response?.isSuccessful == true) onBack()
                                     else errorMessage = response?.errorBody()?.string() ?: "Produk gagal disimpan"
                                 }

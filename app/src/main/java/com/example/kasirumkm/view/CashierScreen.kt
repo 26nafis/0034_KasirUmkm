@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kasirumkm.repositori.ApiClient
 import com.example.kasirumkm.repositori.CategoryStore
+import com.example.kasirumkm.repositori.CustomerDto
 import com.example.kasirumkm.room.CartItem
 import com.example.kasirumkm.room.Product
 import com.example.kasirumkm.ui.theme.*
@@ -40,14 +41,22 @@ import java.util.Locale
 private fun formatCashierRupiah(value: Long): String =
     "Rp" + String.format(Locale.US, "%,d", value).replace(',', '.')
 
+private val PAYMENT_METHODS = listOf("TUNAI", "QRIS", "DEBIT", "TRANSFER")
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CashierScreen(
     token: String? = null,
-    onPayment: (List<CartItem>, () -> Unit, (String) -> Unit) -> Unit
+    onPayment: (List<CartItem>, String, Long?, () -> Unit, (String) -> Unit) -> Unit
 ) {
     val context = LocalContext.current
     var cart by remember { mutableStateOf(listOf<CartItem>()) }
     var showCartSheet by remember { mutableStateOf(false) }
+    var showCheckoutDialog by remember { mutableStateOf(false) }
+    var selectedPaymentMethod by remember { mutableStateOf("TUNAI") }
+    var selectedCustomer by remember { mutableStateOf<CustomerDto?>(null) }
+    var customerMenuExpanded by remember { mutableStateOf(false) }
+    var customers by remember { mutableStateOf<List<CustomerDto>>(emptyList()) }
     var stockWarning by remember { mutableStateOf<String?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var paymentError by remember { mutableStateOf<String?>(null) }
@@ -77,6 +86,10 @@ fun CashierScreen(
                 loadError = response?.errorBody()?.string()
                     ?: result.exceptionOrNull()?.message
                     ?: "Produk gagal dimuat"
+            }
+            val customerRes = runCatching { ApiClient.service.customers("Bearer $token") }.getOrNull()
+            if (customerRes?.isSuccessful == true) {
+                customers = customerRes.body().orEmpty()
             }
         } else {
             loadError = "Sesi login tidak tersedia"
@@ -376,7 +389,7 @@ fun CashierScreen(
             Button(
                 onClick = {
                     paymentError = null
-                    onPayment(cart, { cart = emptyList(); showCartSheet = false }, { paymentError = it })
+                    showCheckoutDialog = true
                 },
                 enabled = cart.isNotEmpty(),
                 shape = RoundedCornerShape(10.dp),
@@ -389,5 +402,118 @@ fun CashierScreen(
                 Text("BAYAR", fontWeight = FontWeight.Bold)
             }
         }
+    }
+
+    if (showCheckoutDialog && cart.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { showCheckoutDialog = false },
+            title = { Text("Konfirmasi Pembayaran", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "$totalItems item • Total ${formatCashierRupiah(total)}",
+                        fontWeight = FontWeight.Bold,
+                        color = IndomaretBlue,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        text = "Metode Pembayaran",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PAYMENT_METHODS.forEach { method ->
+                            FilterChip(
+                                selected = selectedPaymentMethod == method,
+                                onClick = { selectedPaymentMethod = method },
+                                label = { Text(method, fontSize = 12.sp) }
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Pelanggan (Opsional)",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    ExposedDropdownMenuBox(
+                        expanded = customerMenuExpanded,
+                        onExpandedChange = { customerMenuExpanded = !customerMenuExpanded }
+                    ) {
+                        OutlinedTextField(
+                            value = selectedCustomer?.name ?: "Umum (Tanpa Pelanggan)",
+                            onValueChange = {},
+                            readOnly = true,
+                            singleLine = true,
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = customerMenuExpanded)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                        )
+                        ExposedDropdownMenu(
+                            expanded = customerMenuExpanded,
+                            onDismissRequest = { customerMenuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Umum (Tanpa Pelanggan)") },
+                                onClick = {
+                                    selectedCustomer = null
+                                    customerMenuExpanded = false
+                                }
+                            )
+                            customers.forEach { customer ->
+                                DropdownMenuItem(
+                                    text = {
+                                        val detail = customer.phone?.takeIf { it.isNotBlank() }?.let { " • $it" } ?: ""
+                                        Text("${customer.name}$detail")
+                                    },
+                                    onClick = {
+                                        selectedCustomer = customer
+                                        customerMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showCheckoutDialog = false
+                        paymentError = null
+                        onPayment(
+                            cart,
+                            selectedPaymentMethod,
+                            selectedCustomer?.id,
+                            {
+                                cart = emptyList()
+                                showCartSheet = false
+                                selectedPaymentMethod = "TUNAI"
+                                selectedCustomer = null
+                            },
+                            { paymentError = it }
+                        )
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = IndomaretRed,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("PROSES BAYAR", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCheckoutDialog = false }) {
+                    Text("BATAL")
+                }
+            }
+        )
     }
 }

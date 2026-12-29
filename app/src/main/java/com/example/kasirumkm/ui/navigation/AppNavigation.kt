@@ -129,7 +129,7 @@ fun AppNavigation(
                 ProductFormScreen(token = authToken, onBack = { nav.popBackStack() })
             }
             composable(Route.Cashier.value) {
-                CashierScreen(token = authToken) { cart, clearCart, showError ->
+                CashierScreen(token = authToken) { cart, paymentMethod, customerId, clearCart, showError ->
                                     val token = authToken
                                     if (token == null) {
                                         showError("Sesi login tidak tersedia")
@@ -140,8 +140,12 @@ fun AppNavigation(
                                                 showError("ID produk tidak valid. Muat ulang produk dari database.")
                                                 return@launch
                                             }
-                                            val request = TransactionRequest(cart.map { item -> TransactionItemRequest(item.product.id.toLong(), item.quantity) })
-                                                                                        val response = runCatching { ApiClient.service.createTransaction("Bearer $token", "android-${System.currentTimeMillis()}", request) }.getOrNull()
+                                            val request = TransactionRequest(
+                                                items = cart.map { item -> TransactionItemRequest(item.product.id.toLong(), item.quantity) },
+                                                customerId = customerId,
+                                                paymentMethod = paymentMethod
+                                            )
+                                            val response = runCatching { ApiClient.service.createTransaction("Bearer $token", "android-${System.currentTimeMillis()}", request) }.getOrNull()
                                             if (response?.isSuccessful == true) {
                                                 clearCart()
                                                 nav.navigate("${Route.ReceiptDetail.value}/${response.body()?.id ?: 0L}")

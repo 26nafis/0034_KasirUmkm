@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,6 +23,10 @@ fun SupplierScreen(token: String? = null, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var suppliers by remember { mutableStateOf<List<SupplierDto>>(emptyList()) }
     var showForm by remember { mutableStateOf(false) }
+    var editTarget by remember { mutableStateOf<SupplierDto?>(null) }
+    var editName by remember { mutableStateOf("") }
+    var editPhone by remember { mutableStateOf("") }
+    var editProducts by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<SupplierDto?>(null) }
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
@@ -98,8 +103,18 @@ fun SupplierScreen(token: String? = null, onBack: () -> Unit) {
                             headlineContent = { Text(supplier.name) },
                             supportingContent = { Text(info) },
                             trailingContent = {
-                                IconButton(onClick = { deleteTarget = supplier }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Hapus supplier")
+                                Row {
+                                    IconButton(onClick = {
+                                        editTarget = supplier
+                                        editName = supplier.name
+                                        editPhone = supplier.phone.orEmpty()
+                                        editProducts = supplier.product.orEmpty()
+                                    }) {
+                                        Icon(Icons.Default.Edit, contentDescription = "Ubah supplier")
+                                    }
+                                    IconButton(onClick = { deleteTarget = supplier }) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Hapus supplier")
+                                    }
                                 }
                             }
                         )
@@ -158,6 +173,56 @@ fun SupplierScreen(token: String? = null, onBack: () -> Unit) {
             },
             dismissButton = {
                 TextButton(onClick = { showForm = false }) { Text("BATAL") }
+            }
+        )
+    }
+
+    editTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { editTarget = null },
+            title = { Text("Ubah Supplier") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(editName, { editName = it }, label = { Text("Nama Supplier") }, singleLine = true)
+                    OutlinedTextField(editPhone, { editPhone = it }, label = { Text("Nomor Telepon") }, singleLine = true)
+                    OutlinedTextField(editProducts, { editProducts = it }, label = { Text("Produk yang Disediakan") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val trimmedName = editName.trim()
+                    if (trimmedName.isBlank()) {
+                        errorMessage = "Nama supplier wajib diisi"
+                        return@TextButton
+                    }
+                    val t = token
+                    if (t == null) {
+                        errorMessage = "Sesi login tidak tersedia"
+                        return@TextButton
+                    }
+                    scope.launch {
+                        val res = runCatching {
+                            ApiClient.service.updateSupplier(
+                                "Bearer $t",
+                                target.id,
+                                SupplierRequest(
+                                    name = trimmedName,
+                                    phone = editPhone.trim().ifBlank { null },
+                                    product = editProducts.trim().ifBlank { null }
+                                )
+                            )
+                        }.getOrNull()
+                        if (res?.isSuccessful == true) {
+                            editTarget = null
+                            reload()
+                        } else {
+                            errorMessage = res?.errorBody()?.string() ?: "Gagal mengubah supplier"
+                        }
+                    }
+                }) { Text("SIMPAN") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editTarget = null }) { Text("BATAL") }
             }
         )
     }
