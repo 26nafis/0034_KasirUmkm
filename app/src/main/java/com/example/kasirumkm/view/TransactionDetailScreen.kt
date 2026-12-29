@@ -13,6 +13,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.kasirumkm.repositori.ApiClient
 import com.example.kasirumkm.repositori.TransactionDetailDto
+import com.example.kasirumkm.ui.theme.CrudAlertDialog
+import com.example.kasirumkm.ui.theme.CrudAlertState
 import com.example.kasirumkm.ui.theme.IndomaretBlue
 import com.example.kasirumkm.ui.theme.IndomaretStripeBar
 import com.example.kasirumkm.ui.theme.SurfaceGray
@@ -26,6 +28,7 @@ fun TransactionDetailScreen(token: String?, id: Long, onBack: () -> Unit) {
     var detail by remember { mutableStateOf<TransactionDetailDto?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var printMessage by remember { mutableStateOf<String?>(null) }
+    var alertState by remember { mutableStateOf<CrudAlertState?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(id, token) {
@@ -107,8 +110,14 @@ Text(rupiah.format(t.total), style = MaterialTheme.typography.titleLarge, fontWe
                         appendLine("Total: ${rupiah.format(t.total)}")
                     }
                     runCatching { file.writeText(lines) }
-                        .onSuccess { printMessage = "Struk tersimpan: ${file.name}" }
-                        .onFailure { printMessage = "Gagal menyimpan struk: ${it.message}" }
+                        .onSuccess {
+                            printMessage = "Struk tersimpan: ${file.name}"
+                            alertState = CrudAlertState("Berhasil", "Struk berhasil disimpan (${file.name}).")
+                        }
+                        .onFailure {
+                            printMessage = "Gagal menyimpan struk: ${it.message}"
+                            alertState = CrudAlertState("Gagal", "Gagal menyimpan struk: ${it.message}", isError = true)
+                        }
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(14.dp)
@@ -119,4 +128,6 @@ Text(rupiah.format(t.total), style = MaterialTheme.typography.titleLarge, fontWe
             }
         }
     }
+
+    CrudAlertDialog(alert = alertState, onDismiss = { alertState = null })
 }

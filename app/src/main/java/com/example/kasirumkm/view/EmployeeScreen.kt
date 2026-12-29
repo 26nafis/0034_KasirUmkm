@@ -28,6 +28,9 @@ import com.example.kasirumkm.repositori.ApiClient
 import com.example.kasirumkm.repositori.EmployeeDto
 import com.example.kasirumkm.repositori.EmployeeRequest
 import com.example.kasirumkm.repositori.EmployeeUpdateRequest
+import com.example.kasirumkm.ui.theme.CrudAlertDialog
+import com.example.kasirumkm.ui.theme.CrudAlertState
+import com.example.kasirumkm.ui.theme.parseCrudError
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,6 +57,7 @@ fun EmployeeScreen(token: String? = null, onBack: () -> Unit) {
 
     var error by remember { mutableStateOf<String?>(null) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
+    var alertState by remember { mutableStateOf<CrudAlertState?>(null) }
     var deleteTarget by remember { mutableStateOf<EmployeeDto?>(null) }
     var employees by remember { mutableStateOf<List<EmployeeDto>>(emptyList()) }
 
@@ -281,6 +285,7 @@ fun EmployeeScreen(token: String? = null, onBack: () -> Unit) {
                                 )
                             }.getOrNull()
                             if (response?.isSuccessful == true) {
+                                val createdName = name.trim()
                                 name = ""
                                 email = ""
                                 password = ""
@@ -289,8 +294,11 @@ fun EmployeeScreen(token: String? = null, onBack: () -> Unit) {
                                 showForm = false
                                 statusMessage = "Akun kasir berhasil dibuat"
                                 reloadEmployees()
+                                alertState = CrudAlertState("Berhasil", "Akun kasir \"$createdName\" berhasil dibuat.")
                             } else {
-                                error = response?.errorBody()?.string() ?: "Gagal membuat akun Kasir"
+                                val msg = parseCrudError(response?.errorBody()?.string(), "Gagal membuat akun Kasir.")
+                                error = msg
+                                alertState = CrudAlertState("Gagal Membuat Akun", msg, isError = true)
                             }
                         }
                     }
@@ -394,8 +402,11 @@ fun EmployeeScreen(token: String? = null, onBack: () -> Unit) {
                                 editError = null
                                 statusMessage = "Data karyawan \"${trimmedName}\" berhasil diperbarui"
                                 reloadEmployees()
+                                alertState = CrudAlertState("Berhasil", "Data karyawan \"$trimmedName\" berhasil diperbarui.")
                             } else {
-                                editError = res?.errorBody()?.string() ?: "Gagal memperbarui data karyawan"
+                                val msg = parseCrudError(res?.errorBody()?.string(), "Gagal memperbarui data karyawan.")
+                                editError = msg
+                                alertState = CrudAlertState("Gagal Memperbarui", msg, isError = true)
                             }
                         }
                     }
@@ -421,8 +432,11 @@ fun EmployeeScreen(token: String? = null, onBack: () -> Unit) {
                         if (res?.isSuccessful == true) {
                             statusMessage = "Akun kasir berhasil dihapus"
                             reloadEmployees()
+                            alertState = CrudAlertState("Berhasil", "Akun kasir \"${target.name}\" berhasil dihapus.")
                         } else {
-                            error = res?.errorBody()?.string() ?: "Gagal menghapus akun kasir"
+                            val msg = parseCrudError(res?.errorBody()?.string(), "Gagal menghapus akun kasir.")
+                            error = msg
+                            alertState = CrudAlertState("Gagal Menghapus", msg, isError = true)
                         }
                     }
                 }) { Text("HAPUS") }
@@ -430,4 +444,6 @@ fun EmployeeScreen(token: String? = null, onBack: () -> Unit) {
             dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("BATAL") } }
         )
     }
+
+    CrudAlertDialog(alert = alertState, onDismiss = { alertState = null })
 }

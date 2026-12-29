@@ -16,6 +16,9 @@ import com.example.kasirumkm.repositori.ApiClient
 import com.example.kasirumkm.repositori.CategoryDto
 import com.example.kasirumkm.repositori.CategoryRequest
 import com.example.kasirumkm.repositori.CategoryStore
+import com.example.kasirumkm.ui.theme.CrudAlertDialog
+import com.example.kasirumkm.ui.theme.CrudAlertState
+import com.example.kasirumkm.ui.theme.parseCrudError
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -31,6 +34,7 @@ fun CategoryScreen(token: String? = null, onBack: () -> Unit) {
     var categories by remember { mutableStateOf<List<CategoryDto>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var alertState by remember { mutableStateOf<CrudAlertState?>(null) }
 
     fun reload() {
         val t = token
@@ -133,7 +137,7 @@ fun CategoryScreen(token: String? = null, onBack: () -> Unit) {
                 TextButton(onClick = {
                     val trimmed = name.trim()
                     if (trimmed.isBlank()) {
-                        errorMessage = "Nama kategori wajib diisi"
+                        alertState = CrudAlertState("Validasi Gagal", "Nama kategori wajib diisi.", isError = true)
                         return@TextButton
                     }
                     val t = token
@@ -144,6 +148,7 @@ fun CategoryScreen(token: String? = null, onBack: () -> Unit) {
                         name = ""
                         showDialog = false
                         reload()
+                        alertState = CrudAlertState("Berhasil", "Kategori \"$trimmed\" berhasil ditambahkan.")
                     } else {
                         scope.launch {
                             val res = runCatching {
@@ -153,8 +158,11 @@ fun CategoryScreen(token: String? = null, onBack: () -> Unit) {
                                 name = ""
                                 showDialog = false
                                 reload()
+                                alertState = CrudAlertState("Berhasil", "Kategori \"$trimmed\" berhasil ditambahkan.")
                             } else {
-                                errorMessage = res?.errorBody()?.string() ?: "Gagal menambah kategori"
+                                val msg = parseCrudError(res?.errorBody()?.string(), "Gagal menambah kategori.")
+                                errorMessage = msg
+                                alertState = CrudAlertState("Gagal Menambah", msg, isError = true)
                             }
                         }
                     }
@@ -182,7 +190,7 @@ fun CategoryScreen(token: String? = null, onBack: () -> Unit) {
                 TextButton(onClick = {
                     val trimmed = editName.trim()
                     if (trimmed.isBlank()) {
-                        errorMessage = "Nama kategori wajib diisi"
+                        alertState = CrudAlertState("Validasi Gagal", "Nama kategori wajib diisi.", isError = true)
                         return@TextButton
                     }
                     val t = token
@@ -191,6 +199,7 @@ fun CategoryScreen(token: String? = null, onBack: () -> Unit) {
                         if (idx >= 0) CategoryStore.categories[idx] = trimmed
                         editTarget = null
                         reload()
+                        alertState = CrudAlertState("Berhasil", "Kategori berhasil diperbarui menjadi \"$trimmed\".")
                     } else {
                         scope.launch {
                             val res = runCatching {
@@ -199,8 +208,11 @@ fun CategoryScreen(token: String? = null, onBack: () -> Unit) {
                             if (res?.isSuccessful == true) {
                                 editTarget = null
                                 reload()
+                                alertState = CrudAlertState("Berhasil", "Kategori berhasil diperbarui menjadi \"$trimmed\".")
                             } else {
-                                errorMessage = res?.errorBody()?.string() ?: "Gagal mengubah kategori"
+                                val msg = parseCrudError(res?.errorBody()?.string(), "Gagal mengubah kategori.")
+                                errorMessage = msg
+                                alertState = CrudAlertState("Gagal Mengubah", msg, isError = true)
                             }
                         }
                     }
@@ -224,6 +236,7 @@ fun CategoryScreen(token: String? = null, onBack: () -> Unit) {
                         CategoryStore.categories.removeAll { it.equals(target.name, true) }
                         deleteTarget = null
                         reload()
+                        alertState = CrudAlertState("Berhasil", "Kategori \"${target.name}\" berhasil dihapus.")
                     } else {
                         scope.launch {
                             val res = runCatching {
@@ -232,8 +245,11 @@ fun CategoryScreen(token: String? = null, onBack: () -> Unit) {
                             deleteTarget = null
                             if (res?.isSuccessful == true) {
                                 reload()
+                                alertState = CrudAlertState("Berhasil", "Kategori \"${target.name}\" berhasil dihapus.")
                             } else {
-                                errorMessage = res?.errorBody()?.string() ?: "Kategori tidak dapat dihapus"
+                                val msg = parseCrudError(res?.errorBody()?.string(), "Kategori tidak dapat dihapus.")
+                                errorMessage = msg
+                                alertState = CrudAlertState("Gagal Menghapus", msg, isError = true)
                             }
                         }
                     }
@@ -244,4 +260,6 @@ fun CategoryScreen(token: String? = null, onBack: () -> Unit) {
             }
         )
     }
+
+    CrudAlertDialog(alert = alertState, onDismiss = { alertState = null })
 }

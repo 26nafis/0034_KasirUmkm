@@ -21,6 +21,9 @@ import com.example.kasirumkm.room.Product
 import com.example.kasirumkm.repositori.CategoryStore
 import com.example.kasirumkm.repositori.ApiClient
 import com.example.kasirumkm.repositori.ProductRequest
+import com.example.kasirumkm.ui.theme.CrudAlertDialog
+import com.example.kasirumkm.ui.theme.CrudAlertState
+import com.example.kasirumkm.ui.theme.parseCrudError
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -37,6 +40,8 @@ fun ProductFormScreen(token: String?, onBack: () -> Unit) {
     var price by remember { mutableStateOf("") }
     var stock by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var alertState by remember { mutableStateOf<CrudAlertState?>(null) }
+    var navigateBackOnDismiss by remember { mutableStateOf(false) }
     var photoPayload by remember { mutableStateOf<String?>(null) }
     var photoBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     val context = LocalContext.current
@@ -110,19 +115,38 @@ expanded = false })
                     val priceValue = price.toLongOrNull()
                     val stockValue = stock.toIntOrNull()
                     when {
-                        name.isBlank() -> errorMessage = "Nama produk wajib diisi"
-                        code.isBlank() -> errorMessage = "Kode produk wajib diisi"
-                        priceValue == null || priceValue <= 0 -> errorMessage = "Harga harus lebih dari 0"
-                        stockValue == null || stockValue < 0 -> errorMessage = "Stok tidak valid"
+                        name.isBlank() -> {
+                            errorMessage = "Nama produk wajib diisi"
+                            alertState = CrudAlertState("Validasi Gagal", "Nama produk wajib diisi.", isError = true)
+                        }
+                        code.isBlank() -> {
+                            errorMessage = "Kode produk wajib diisi"
+                            alertState = CrudAlertState("Validasi Gagal", "Kode produk wajib diisi.", isError = true)
+                        }
+                        priceValue == null || priceValue <= 0 -> {
+                            errorMessage = "Harga harus lebih dari 0"
+                            alertState = CrudAlertState("Validasi Gagal", "Harga harus lebih dari 0.", isError = true)
+                        }
+                        stockValue == null || stockValue < 0 -> {
+                            errorMessage = "Stok tidak valid"
+                            alertState = CrudAlertState("Validasi Gagal", "Stok tidak valid.", isError = true)
+                        }
                         else -> {
                             val currentToken = token
                             if (currentToken == null) {
                                 errorMessage = "Sesi login tidak tersedia"
+                                alertState = CrudAlertState("Gagal", "Sesi login tidak tersedia.", isError = true)
                             } else {
                                 scope.launch {
                                     val response = runCatching { ApiClient.service.createProduct("Bearer $currentToken", ProductRequest(code.trim(), name.trim(), categories.firstOrNull { it.name == category }?.id, priceValue.toDouble(), stockValue, photoPayload)) }.getOrNull()
-                                    if (response?.isSuccessful == true) onBack()
-                                    else errorMessage = response?.errorBody()?.string() ?: "Produk gagal disimpan"
+                                    if (response?.isSuccessful == true) {
+                                        navigateBackOnDismiss = true
+                                        alertState = CrudAlertState("Berhasil", "Produk \"${name.trim()}\" berhasil ditambahkan.")
+                                    } else {
+                                        val msg = parseCrudError(response?.errorBody()?.string(), "Produk gagal disimpan.")
+                                        errorMessage = msg
+                                        alertState = CrudAlertState("Gagal Menyimpan", msg, isError = true)
+                                    }
                                 }
                             }
                         }
@@ -131,4 +155,14 @@ expanded = false })
             }
         }
     }
+
+    CrudAlertDialog(
+        alert = alertState,
+        onDismiss = {
+            val shouldPop = navigateBackOnDismiss
+            alertState = null
+            navigateBackOnDismiss = false
+            if (shouldPop) onBack()
+        }
+    )
 }

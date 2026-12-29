@@ -129,32 +129,38 @@ fun AppNavigation(
                 ProductFormScreen(token = authToken, onBack = { nav.popBackStack() })
             }
             composable(Route.Cashier.value) {
-                CashierScreen(token = authToken) { cart, paymentMethod, customerId, clearCart, showError ->
-                                    val token = authToken
-                                    if (token == null) {
-                                        showError("Sesi login tidak tersedia")
-                                    } else {
-                                        transactionScope.launch {
-                                            val ids = cart.map { it.product.id.toLongOrNull() ?: 0L }
-                                            if (ids.any { it <= 0L }) {
-                                                showError("ID produk tidak valid. Muat ulang produk dari database.")
-                                                return@launch
-                                            }
-                                            val request = TransactionRequest(
-                                                items = cart.map { item -> TransactionItemRequest(item.product.id.toLong(), item.quantity) },
-                                                customerId = customerId,
-                                                paymentMethod = paymentMethod
-                                            )
-                                            val response = runCatching { ApiClient.service.createTransaction("Bearer $token", "android-${System.currentTimeMillis()}", request) }.getOrNull()
-                                            if (response?.isSuccessful == true) {
-                                                clearCart()
-                                                nav.navigate("${Route.ReceiptDetail.value}/${response.body()?.id ?: 0L}")
-                                            } else {
-                                                showError(response?.errorBody()?.string() ?: "API tidak dapat membuat transaksi")
-                                            }
-                                        }
-                                    }
+                CashierScreen(
+                    token = authToken,
+                    onPayment = { cart, paymentMethod, customerId, onSuccess, showError ->
+                        val token = authToken
+                        if (token == null) {
+                            showError("Sesi login tidak tersedia")
+                        } else {
+                            transactionScope.launch {
+                                val ids = cart.map { it.product.id.toLongOrNull() ?: 0L }
+                                if (ids.any { it <= 0L }) {
+                                    showError("ID produk tidak valid. Muat ulang produk dari database.")
+                                    return@launch
                                 }
+                                val request = TransactionRequest(
+                                    items = cart.map { item -> TransactionItemRequest(item.product.id.toLong(), item.quantity) },
+                                    customerId = customerId,
+                                    paymentMethod = paymentMethod
+                                )
+                                val response = runCatching { ApiClient.service.createTransaction("Bearer $token", "android-${System.currentTimeMillis()}", request) }.getOrNull()
+                                if (response?.isSuccessful == true) {
+                                    val body = response.body()
+                                    onSuccess(body?.id ?: 0L, body?.number ?: "-")
+                                } else {
+                                    showError(response?.errorBody()?.string() ?: "API tidak dapat membuat transaksi")
+                                }
+                            }
+                        }
+                    },
+                    onOpenReceipt = { id ->
+                        nav.navigate("${Route.ReceiptDetail.value}/$id")
+                    }
+                )
             }
             composable(Route.Transactions.value) {
                 TransactionScreen(token = authToken) { number ->

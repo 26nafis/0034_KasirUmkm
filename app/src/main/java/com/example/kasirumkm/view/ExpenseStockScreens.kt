@@ -10,6 +10,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.kasirumkm.repositori.*
+import com.example.kasirumkm.ui.theme.CrudAlertDialog
+import com.example.kasirumkm.ui.theme.CrudAlertState
+import com.example.kasirumkm.ui.theme.parseCrudError
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -31,6 +34,7 @@ var rows by remember { mutableStateOf<List<ExpenseDto>>(emptyList()) }
 var amount by remember { mutableStateOf("") }
 var date by remember { mutableStateOf(todayString()) }
 var message by remember { mutableStateOf<String?>(null) }
+    var alertState by remember { mutableStateOf<CrudAlertState?>(null) }
     fun reload() {
         val t = token ?: return
         scope.launch {
@@ -51,17 +55,22 @@ Text("Pengeluaran", style = MaterialTheme.typography.headlineSmall)
             val a = amount.toDoubleOrNull()
             if (t == null || title.isBlank() || a == null || a <= 0) {
                 message = "Lengkapi data pengeluaran"
+                alertState = CrudAlertState("Validasi Gagal", "Nama pengeluaran dan nominal (> 0) wajib diisi.", isError = true)
             } else {
                 scope.launch {
-                    val result = runCatching { ApiClient.service.createExpense("Bearer $t", ExpenseRequest(title.trim(), a, date.trim())) }
+                    val savedTitle = title.trim()
+                    val result = runCatching { ApiClient.service.createExpense("Bearer $t", ExpenseRequest(savedTitle, a, date.trim())) }
                     val r = result.getOrNull()
                     if (r?.isSuccessful == true) {
                         title = ""
                         amount = ""
                         message = "Tersimpan"
                         reload()
+                        alertState = CrudAlertState("Berhasil", "Pengeluaran \"$savedTitle\" berhasil disimpan.")
                     } else {
-                        message = r?.errorBody()?.string() ?: result.exceptionOrNull()?.message ?: "Gagal menyimpan pengeluaran"
+                        val msg = parseCrudError(r?.errorBody()?.string(), result.exceptionOrNull()?.message ?: "Gagal menyimpan pengeluaran.")
+                        message = msg
+                        alertState = CrudAlertState("Gagal Menyimpan", msg, isError = true)
                     }
                 }
             }
@@ -69,6 +78,7 @@ Text("Pengeluaran", style = MaterialTheme.typography.headlineSmall)
         message?.let { Text(it, color = if(it=="Tersimpan") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
         LazyColumn(Modifier.weight(1f)) { items(rows) { e -> ListItem(headlineContent={Text(e.title ?: "Pengeluaran")}, supportingContent={Text(e.expenseDate ?: "-")}, trailingContent={Text("Rp ${e.amount}")}) } }
     }
+    CrudAlertDialog(alert = alertState, onDismiss = { alertState = null })
 }
 
 @Composable

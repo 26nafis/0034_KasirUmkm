@@ -25,6 +25,9 @@ import androidx.compose.ui.unit.dp
 import com.example.kasirumkm.repositori.ApiClient
 import com.example.kasirumkm.repositori.ProfileUpdateRequest
 import com.example.kasirumkm.room.User
+import com.example.kasirumkm.ui.theme.CrudAlertDialog
+import com.example.kasirumkm.ui.theme.CrudAlertState
+import com.example.kasirumkm.ui.theme.parseCrudError
 import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -104,6 +107,7 @@ fun ProfileScreen(
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
+    var alertState by remember { mutableStateOf<CrudAlertState?>(null) }
 
     val cacheFile = remember(email) { File(context.filesDir, "profile_photo_${email.hashCode()}.jpg") }
 
@@ -227,11 +231,13 @@ fun ProfileScreen(
                     if (trimmed.isBlank()) {
                         errorMessage = "Nama pengguna wajib diisi"
                         statusMessage = null
+                        alertState = CrudAlertState("Validasi Gagal", "Nama pengguna wajib diisi.", isError = true)
                         return@Button
                     }
                     val t = token
                     if (t == null) {
                         errorMessage = "Sesi login tidak tersedia"
+                        alertState = CrudAlertState("Gagal", "Sesi login tidak tersedia.", isError = true)
                         return@Button
                     }
                     scope.launch {
@@ -250,8 +256,11 @@ fun ProfileScreen(
                                 decodeProfilePhoto(context, updatedUrl)?.let { photoBitmap = it }
                             }
                             statusMessage = "Profil berhasil diperbarui"
+                            alertState = CrudAlertState("Berhasil", "Profil berhasil diperbarui.")
                         } else {
-                            errorMessage = res?.errorBody()?.string() ?: "Gagal memperbarui profil"
+                            val msg = parseCrudError(res?.errorBody()?.string(), "Gagal memperbarui profil.")
+                            errorMessage = msg
+                            alertState = CrudAlertState("Gagal Memperbarui", msg, isError = true)
                         }
                         loading = false
                     }
@@ -265,6 +274,8 @@ fun ProfileScreen(
             }
         }
     }
+
+    CrudAlertDialog(alert = alertState, onDismiss = { alertState = null })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -274,6 +285,8 @@ fun ChangePasswordScreen(onBack: () -> Unit, onSave: () -> Unit) {
     var newPassword by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var alertState by remember { mutableStateOf<CrudAlertState?>(null) }
+    var finishOnDismiss by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -302,12 +315,22 @@ fun ChangePasswordScreen(onBack: () -> Unit, onSave: () -> Unit) {
             Button(
                 onClick = {
                     when {
-                        oldPassword.isBlank() -> errorMessage = "Password lama wajib diisi"
-                        newPassword.length < 8 -> errorMessage = "Password baru minimal 8 karakter"
-                        newPassword != confirmation -> errorMessage = "Konfirmasi password tidak cocok"
+                        oldPassword.isBlank() -> {
+                            errorMessage = "Password lama wajib diisi"
+                            alertState = CrudAlertState("Validasi Gagal", "Password lama wajib diisi.", isError = true)
+                        }
+                        newPassword.length < 8 -> {
+                            errorMessage = "Password baru minimal 8 karakter"
+                            alertState = CrudAlertState("Validasi Gagal", "Password baru minimal 8 karakter.", isError = true)
+                        }
+                        newPassword != confirmation -> {
+                            errorMessage = "Konfirmasi password tidak cocok"
+                            alertState = CrudAlertState("Validasi Gagal", "Konfirmasi password tidak cocok.", isError = true)
+                        }
                         else -> {
                             errorMessage = null
-                            onSave()
+                            finishOnDismiss = true
+                            alertState = CrudAlertState("Berhasil", "Password berhasil diperbarui.")
                         }
                     }
                 },
@@ -317,4 +340,14 @@ fun ChangePasswordScreen(onBack: () -> Unit, onSave: () -> Unit) {
             }
         }
     }
+
+    CrudAlertDialog(
+        alert = alertState,
+        onDismiss = {
+            val shouldFinish = finishOnDismiss
+            alertState = null
+            finishOnDismiss = false
+            if (shouldFinish) onSave()
+        }
+    )
 }

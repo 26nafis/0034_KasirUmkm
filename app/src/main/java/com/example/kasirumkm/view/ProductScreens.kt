@@ -24,10 +24,13 @@ import com.example.kasirumkm.room.*
 import com.example.kasirumkm.repositori.CategoryDto
 import com.example.kasirumkm.repositori.CategoryStore
 import com.example.kasirumkm.repositori.ProductRequest
+import com.example.kasirumkm.ui.theme.CrudAlertDialog
+import com.example.kasirumkm.ui.theme.CrudAlertState
 import com.example.kasirumkm.ui.theme.IndomaretBlue
 import com.example.kasirumkm.ui.theme.IndomaretStripeBar
 import com.example.kasirumkm.ui.theme.PrimaryBlue
 import com.example.kasirumkm.ui.theme.SurfaceGray
+import com.example.kasirumkm.ui.theme.parseCrudError
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import kotlinx.coroutines.launch
@@ -87,6 +90,7 @@ fun ProductListScreen(
     var stockPhotoBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var stockError by remember { mutableStateOf<String?>(null) }
     var deleteError by remember { mutableStateOf<String?>(null) }
+    var alertState by remember { mutableStateOf<CrudAlertState?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val stockPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -279,11 +283,13 @@ fun ProductListScreen(
                     val parsedPrice = editPrice.toDoubleOrNull() ?: 0.0
                     if (trimmedCode.isBlank() || trimmedName.isBlank() || parsedPrice <= 0.0) {
                         editError = "Kode, nama, dan harga (> 0) wajib diisi"
+                        alertState = CrudAlertState("Validasi Gagal", "Kode, nama, dan harga (> 0) wajib diisi.", isError = true)
                         return@TextButton
                     }
                     val t = token
                     if (t == null) {
                         editError = "Sesi login tidak tersedia"
+                        alertState = CrudAlertState("Gagal", "Sesi login tidak tersedia.", isError = true)
                         return@TextButton
                     }
                     scope.launch {
@@ -310,8 +316,11 @@ fun ProductListScreen(
                             }
                             editError = null
                             editProduct = null
+                            alertState = CrudAlertState("Berhasil", "Produk \"$trimmedName\" berhasil diperbarui.")
                         } else {
-                            editError = res?.errorBody()?.string() ?: "Gagal mengubah produk"
+                            val msg = parseCrudError(res?.errorBody()?.string(), "Gagal mengubah produk.")
+                            editError = msg
+                            alertState = CrudAlertState("Gagal Mengubah", msg, isError = true)
                         }
                     }
                 }) { Text("SIMPAN") }
@@ -347,8 +356,11 @@ fun ProductListScreen(
                                 apiProducts = refreshed.map { dto ->
                                     Product(dto.id.toString(), dto.name, dto.code, dto.category ?: "Tanpa kategori", dto.price.toLong(), dto.stock, dto.photoUrl)
                                 }
+                                alertState = CrudAlertState("Berhasil", "Produk \"${product.name}\" berhasil dihapus.")
                             } else {
-                                deleteError = res?.errorBody()?.string() ?: "Produk tidak dapat dihapus (kemungkinan sudah dipakai transaksi)"
+                                val msg = parseCrudError(res?.errorBody()?.string(), "Produk tidak dapat dihapus (kemungkinan sudah dipakai transaksi).")
+                                deleteError = msg
+                                alertState = CrudAlertState("Gagal Menghapus", msg, isError = true)
                             }
                         }
                     }
@@ -390,8 +402,10 @@ fun ProductListScreen(
                     val amount = stockInput.toIntOrNull() ?: 0
                     if (amount <= 0 && stockPhotoPayload == null) {
                         stockError = "Isi jumlah stok atau pilih foto"
+                        alertState = CrudAlertState("Validasi Gagal", "Isi jumlah stok atau pilih foto produk.", isError = true)
                     } else if (token == null) {
                         stockError = "Sesi login tidak tersedia"
+                        alertState = CrudAlertState("Gagal", "Sesi login tidak tersedia.", isError = true)
                     } else {
                         scope.launch {
                             val result = runCatching {
@@ -402,13 +416,21 @@ fun ProductListScreen(
                             if (result?.isSuccessful == true) {
                                 val refreshed = runCatching { com.example.kasirumkm.repositori.ApiClient.service.products("Bearer $token") }.getOrNull()?.body().orEmpty()
                                 apiProducts = refreshed.map { dto -> Product(dto.id.toString(), dto.name, dto.code, dto.category ?: "Tanpa kategori", dto.price.toLong(), dto.stock, dto.photoUrl) }
+                                val savedPhoto = stockPhotoPayload != null
                                 stockPhotoPayload = null
                                 stockPhotoBitmap = null
                                 stockError = null
                                 selectedProduct = null
+                                val detailMsg = when {
+                                    amount > 0 && savedPhoto -> "Stok (+$amount) dan foto produk \"${product.name}\" berhasil diperbarui."
+                                    amount > 0 -> "Stok produk \"${product.name}\" berhasil ditambah sebanyak $amount."
+                                    else -> "Foto produk \"${product.name}\" berhasil diperbarui."
+                                }
+                                alertState = CrudAlertState("Berhasil", detailMsg)
                             } else {
-                                stockError = result?.errorBody()?.string()
-                                    ?: "Gagal menyimpan stok/foto. Periksa koneksi dan hak akses Owner."
+                                val msg = parseCrudError(result?.errorBody()?.string(), "Gagal menyimpan stok/foto. Periksa koneksi dan hak akses Owner.")
+                                stockError = msg
+                                alertState = CrudAlertState("Gagal Menyimpan", msg, isError = true)
                             }
                         }
                     }
@@ -419,6 +441,8 @@ fun ProductListScreen(
             }
         )
     }
+
+    CrudAlertDialog(alert = alertState, onDismiss = { alertState = null })
 }
 
 @Composable

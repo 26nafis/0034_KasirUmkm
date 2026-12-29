@@ -11,6 +11,9 @@ import com.example.kasirumkm.repositori.ApiClient
 import com.example.kasirumkm.repositori.Customer
 import com.example.kasirumkm.repositori.CustomerRequest
 import com.example.kasirumkm.repositori.CustomerStore
+import com.example.kasirumkm.ui.theme.CrudAlertDialog
+import com.example.kasirumkm.ui.theme.CrudAlertState
+import com.example.kasirumkm.ui.theme.parseCrudError
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -27,6 +30,8 @@ fun AddCustomerScreen(
     var note by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
+    var alertState by remember { mutableStateOf<CrudAlertState?>(null) }
+    var navigateOnDismiss by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -58,6 +63,7 @@ fun AddCustomerScreen(
                     val trimmedName = name.trim()
                     if (trimmedName.isBlank()) {
                         errorMessage = "Nama pelanggan wajib diisi"
+                        alertState = CrudAlertState("Validasi Gagal", "Nama pelanggan wajib diisi.", isError = true)
                         return@Button
                     }
                     val t = token
@@ -65,7 +71,8 @@ fun AddCustomerScreen(
                         CustomerStore.customers.add(
                             Customer(trimmedName, phone.trim().ifBlank { "-" }, address.trim(), note.trim().ifBlank { "Pelanggan terdaftar" })
                         )
-                        onSave()
+                        navigateOnDismiss = true
+                        alertState = CrudAlertState("Berhasil", "Pelanggan \"$trimmedName\" berhasil ditambahkan.")
                     } else {
                         scope.launch {
                             saving = true
@@ -85,9 +92,12 @@ fun AddCustomerScreen(
                                 CustomerStore.customers.add(
                                     Customer(trimmedName, phone.trim().ifBlank { "-" }, address.trim(), note.trim().ifBlank { "Pelanggan terdaftar" })
                                 )
-                                onSave()
+                                navigateOnDismiss = true
+                                alertState = CrudAlertState("Berhasil", "Pelanggan \"$trimmedName\" berhasil ditambahkan.")
                             } else {
-                                errorMessage = res?.errorBody()?.string() ?: "Gagal menyimpan pelanggan"
+                                val msg = parseCrudError(res?.errorBody()?.string(), "Gagal menyimpan pelanggan.")
+                                errorMessage = msg
+                                alertState = CrudAlertState("Gagal Menyimpan", msg, isError = true)
                             }
                         }
                     }
@@ -98,4 +108,14 @@ fun AddCustomerScreen(
             }
         }
     }
+
+    CrudAlertDialog(
+        alert = alertState,
+        onDismiss = {
+            val shouldSave = navigateOnDismiss
+            alertState = null
+            navigateOnDismiss = false
+            if (shouldSave) onSave()
+        }
+    )
 }

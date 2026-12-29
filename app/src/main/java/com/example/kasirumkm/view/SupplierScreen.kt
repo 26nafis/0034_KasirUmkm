@@ -15,6 +15,9 @@ import androidx.compose.ui.unit.dp
 import com.example.kasirumkm.repositori.ApiClient
 import com.example.kasirumkm.repositori.SupplierDto
 import com.example.kasirumkm.repositori.SupplierRequest
+import com.example.kasirumkm.ui.theme.CrudAlertDialog
+import com.example.kasirumkm.ui.theme.CrudAlertState
+import com.example.kasirumkm.ui.theme.parseCrudError
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,6 +37,7 @@ fun SupplierScreen(token: String? = null, onBack: () -> Unit) {
     var search by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var alertState by remember { mutableStateOf<CrudAlertState?>(null) }
 
     fun reload() {
         val t = token ?: return
@@ -140,12 +144,12 @@ fun SupplierScreen(token: String? = null, onBack: () -> Unit) {
                 TextButton(onClick = {
                     val trimmedName = name.trim()
                     if (trimmedName.isBlank()) {
-                        errorMessage = "Nama supplier wajib diisi"
+                        alertState = CrudAlertState("Validasi Gagal", "Nama supplier wajib diisi.", isError = true)
                         return@TextButton
                     }
                     val t = token
                     if (t == null) {
-                        errorMessage = "Sesi login tidak tersedia"
+                        alertState = CrudAlertState("Gagal", "Sesi login tidak tersedia.", isError = true)
                         return@TextButton
                     }
                     scope.launch {
@@ -165,8 +169,11 @@ fun SupplierScreen(token: String? = null, onBack: () -> Unit) {
                             products = ""
                             showForm = false
                             reload()
+                            alertState = CrudAlertState("Berhasil", "Supplier \"$trimmedName\" berhasil ditambahkan.")
                         } else {
-                            errorMessage = res?.errorBody()?.string() ?: "Gagal menyimpan supplier"
+                            val msg = parseCrudError(res?.errorBody()?.string(), "Gagal menyimpan supplier.")
+                            errorMessage = msg
+                            alertState = CrudAlertState("Gagal Menyimpan", msg, isError = true)
                         }
                     }
                 }) { Text("SIMPAN") }
@@ -192,12 +199,12 @@ fun SupplierScreen(token: String? = null, onBack: () -> Unit) {
                 TextButton(onClick = {
                     val trimmedName = editName.trim()
                     if (trimmedName.isBlank()) {
-                        errorMessage = "Nama supplier wajib diisi"
+                        alertState = CrudAlertState("Validasi Gagal", "Nama supplier wajib diisi.", isError = true)
                         return@TextButton
                     }
                     val t = token
                     if (t == null) {
-                        errorMessage = "Sesi login tidak tersedia"
+                        alertState = CrudAlertState("Gagal", "Sesi login tidak tersedia.", isError = true)
                         return@TextButton
                     }
                     scope.launch {
@@ -215,8 +222,11 @@ fun SupplierScreen(token: String? = null, onBack: () -> Unit) {
                         if (res?.isSuccessful == true) {
                             editTarget = null
                             reload()
+                            alertState = CrudAlertState("Berhasil", "Data supplier \"$trimmedName\" berhasil diperbarui.")
                         } else {
-                            errorMessage = res?.errorBody()?.string() ?: "Gagal mengubah supplier"
+                            val msg = parseCrudError(res?.errorBody()?.string(), "Gagal mengubah supplier.")
+                            errorMessage = msg
+                            alertState = CrudAlertState("Gagal Mengubah", msg, isError = true)
                         }
                     }
                 }) { Text("SIMPAN") }
@@ -242,8 +252,11 @@ fun SupplierScreen(token: String? = null, onBack: () -> Unit) {
                         deleteTarget = null
                         if (res?.isSuccessful == true) {
                             reload()
+                            alertState = CrudAlertState("Berhasil", "Supplier \"${target.name}\" berhasil dihapus.")
                         } else {
-                            errorMessage = res?.errorBody()?.string() ?: "Supplier tidak dapat dihapus"
+                            val msg = parseCrudError(res?.errorBody()?.string(), "Supplier tidak dapat dihapus.")
+                            errorMessage = msg
+                            alertState = CrudAlertState("Gagal Menghapus", msg, isError = true)
                         }
                     }
                 }) { Text("HAPUS") }
@@ -253,4 +266,6 @@ fun SupplierScreen(token: String? = null, onBack: () -> Unit) {
             }
         )
     }
+
+    CrudAlertDialog(alert = alertState, onDismiss = { alertState = null })
 }

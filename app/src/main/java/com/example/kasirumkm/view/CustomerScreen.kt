@@ -13,6 +13,9 @@ import androidx.compose.ui.unit.dp
 import com.example.kasirumkm.repositori.ApiClient
 import com.example.kasirumkm.repositori.Customer
 import com.example.kasirumkm.repositori.CustomerStore
+import com.example.kasirumkm.ui.theme.CrudAlertDialog
+import com.example.kasirumkm.ui.theme.CrudAlertState
+import com.example.kasirumkm.ui.theme.parseCrudError
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -26,6 +29,7 @@ fun CustomerScreen(
     var search by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var alertState by remember { mutableStateOf<CrudAlertState?>(null) }
 
     LaunchedEffect(token) {
         val t = token ?: return@LaunchedEffect
@@ -47,7 +51,9 @@ fun CustomerScreen(
                     }
                 )
             } else {
-                errorMessage = res?.errorBody()?.string() ?: "Gagal memuat pelanggan dari server"
+                val msg = parseCrudError(res?.errorBody()?.string(), "Gagal memuat pelanggan dari server.")
+                errorMessage = msg
+                alertState = CrudAlertState("Gagal Memuat", msg, isError = true)
             }
             loading = false
         }
@@ -104,4 +110,6 @@ fun CustomerScreen(
             }
         }
     }
+
+    CrudAlertDialog(alert = alertState, onDismiss = { alertState = null })
 }

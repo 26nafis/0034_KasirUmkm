@@ -47,7 +47,8 @@ private val PAYMENT_METHODS = listOf("TUNAI", "QRIS", "DEBIT", "TRANSFER")
 @Composable
 fun CashierScreen(
     token: String? = null,
-    onPayment: (List<CartItem>, String, Long?, () -> Unit, (String) -> Unit) -> Unit
+    onPayment: (List<CartItem>, String, Long?, (Long, String) -> Unit, (String) -> Unit) -> Unit,
+    onOpenReceipt: (Long) -> Unit = {}
 ) {
     val context = LocalContext.current
     var cart by remember { mutableStateOf(listOf<CartItem>()) }
@@ -60,6 +61,8 @@ fun CashierScreen(
     var stockWarning by remember { mutableStateOf<String?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var paymentError by remember { mutableStateOf<String?>(null) }
+    var alertState by remember { mutableStateOf<CrudAlertState?>(null) }
+    var pendingReceiptId by remember { mutableStateOf<Long?>(null) }
     var search by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Semua") }
     var products by remember { mutableStateOf<List<Product>>(emptyList()) }
@@ -488,17 +491,27 @@ fun CashierScreen(
                     onClick = {
                         showCheckoutDialog = false
                         paymentError = null
+                        val usedMethod = selectedPaymentMethod
                         onPayment(
                             cart,
-                            selectedPaymentMethod,
+                            usedMethod,
                             selectedCustomer?.id,
-                            {
+                            { txId, txNumber ->
                                 cart = emptyList()
                                 showCartSheet = false
                                 selectedPaymentMethod = "TUNAI"
                                 selectedCustomer = null
+                                pendingReceiptId = txId
+                                alertState = CrudAlertState(
+                                    title = "Transaksi Berhasil",
+                                    message = "Pembayaran ($usedMethod) berhasil disimpan.\nNo. Transaksi: $txNumber"
+                                )
                             },
-                            { paymentError = it }
+                            { err ->
+                                val clean = parseCrudError(err, "Transaksi gagal diproses.")
+                                paymentError = clean
+                                alertState = CrudAlertState("Transaksi Gagal", clean, isError = true)
+                            }
                         )
                     },
                     colors = ButtonDefaults.buttonColors(
@@ -516,4 +529,16 @@ fun CashierScreen(
             }
         )
     }
+
+    CrudAlertDialog(
+        alert = alertState,
+        onDismiss = {
+            val targetId = pendingReceiptId
+            alertState = null
+            pendingReceiptId = null
+            if (targetId != null && targetId > 0L) {
+                onOpenReceipt(targetId)
+            }
+        }
+    )
 }
