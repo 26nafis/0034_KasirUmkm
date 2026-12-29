@@ -26,11 +26,15 @@ import com.example.kasirumkm.repositori.CategoryStore
 import com.example.kasirumkm.repositori.ProductRequest
 import com.example.kasirumkm.ui.theme.CrudAlertDialog
 import com.example.kasirumkm.ui.theme.CrudAlertState
+import com.example.kasirumkm.ui.theme.DarkText
 import com.example.kasirumkm.ui.theme.IndomaretBlue
+import com.example.kasirumkm.ui.theme.IndomaretFormDialog
 import com.example.kasirumkm.ui.theme.IndomaretStripeBar
 import com.example.kasirumkm.ui.theme.PrimaryBlue
+import com.example.kasirumkm.ui.theme.SecondaryText
 import com.example.kasirumkm.ui.theme.SurfaceGray
 import com.example.kasirumkm.ui.theme.parseCrudError
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import kotlinx.coroutines.launch
@@ -209,237 +213,251 @@ fun ProductListScreen(
     }
 
     editProduct?.let { product ->
-        AlertDialog(
-            onDismissRequest = { editProduct = null },
-            title = { Text("Ubah Produk") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = editCode,
-                        onValueChange = { editCode = it },
-                        label = { Text("Kode Produk") },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = editName,
-                        onValueChange = { editName = it },
-                        label = { Text("Nama Produk") },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = editPrice,
-                        onValueChange = { editPrice = it.filter(Char::isDigit) },
-                        label = { Text("Harga (Rp)") },
-                        singleLine = true
-                    )
-                    ExposedDropdownMenuBox(
-                        expanded = editCategoryExpanded,
-                        onExpandedChange = { editCategoryExpanded = !editCategoryExpanded }
-                    ) {
-                        OutlinedTextField(
-                            value = editCategoryName,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Kategori") },
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = editCategoryExpanded)
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                            singleLine = true
-                        )
-                        ExposedDropdownMenu(
-                            expanded = editCategoryExpanded,
-                            onDismissRequest = { editCategoryExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Tanpa kategori") },
-                                onClick = {
-                                    editCategoryId = null
-                                    editCategoryName = "Tanpa kategori"
-                                    editCategoryExpanded = false
-                                }
-                            )
-                            apiCategories.forEach { cat ->
-                                DropdownMenuItem(
-                                    text = { Text(cat.name) },
-                                    onClick = {
-                                        editCategoryId = cat.id
-                                        editCategoryName = cat.name
-                                        editCategoryExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    editError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        IndomaretFormDialog(
+            title = "Ubah Produk",
+            subtitle = "Perbarui informasi produk",
+            confirmText = "SIMPAN",
+            onDismiss = { editProduct = null },
+            onConfirm = {
+                val trimmedCode = editCode.trim()
+                val trimmedName = editName.trim()
+                val parsedPrice = editPrice.toDoubleOrNull() ?: 0.0
+                if (trimmedCode.isBlank() || trimmedName.isBlank() || parsedPrice <= 0.0) {
+                    editError = "Kode, nama, dan harga (> 0) wajib diisi"
+                    alertState = CrudAlertState("Validasi Gagal", "Kode, nama, dan harga (> 0) wajib diisi.", isError = true)
+                    return@IndomaretFormDialog
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val trimmedCode = editCode.trim()
-                    val trimmedName = editName.trim()
-                    val parsedPrice = editPrice.toDoubleOrNull() ?: 0.0
-                    if (trimmedCode.isBlank() || trimmedName.isBlank() || parsedPrice <= 0.0) {
-                        editError = "Kode, nama, dan harga (> 0) wajib diisi"
-                        alertState = CrudAlertState("Validasi Gagal", "Kode, nama, dan harga (> 0) wajib diisi.", isError = true)
-                        return@TextButton
+                val t = token
+                if (t == null) {
+                    editError = "Sesi login tidak tersedia"
+                    alertState = CrudAlertState("Gagal", "Sesi login tidak tersedia.", isError = true)
+                    return@IndomaretFormDialog
+                }
+                scope.launch {
+                    val res = runCatching {
+                        com.example.kasirumkm.repositori.ApiClient.service.updateProduct(
+                            "Bearer $t",
+                            product.id.toLong(),
+                            ProductRequest(
+                                code = trimmedCode,
+                                name = trimmedName,
+                                categoryId = editCategoryId,
+                                price = parsedPrice,
+                                stock = product.stock,
+                                photoUrl = product.photoUrl
+                            )
+                        )
+                    }.getOrNull()
+                    if (res?.isSuccessful == true) {
+                        val refreshed = runCatching {
+                            com.example.kasirumkm.repositori.ApiClient.service.products("Bearer $t")
+                        }.getOrNull()?.body().orEmpty()
+                        apiProducts = refreshed.map { dto ->
+                            Product(dto.id.toString(), dto.name, dto.code, dto.category ?: "Tanpa kategori", dto.price.toLong(), dto.stock, dto.photoUrl)
+                        }
+                        editError = null
+                        editProduct = null
+                        alertState = CrudAlertState("Berhasil", "Produk \"$trimmedName\" berhasil diperbarui.")
+                    } else {
+                        val msg = parseCrudError(res?.errorBody()?.string(), "Gagal mengubah produk.")
+                        editError = msg
+                        alertState = CrudAlertState("Gagal Mengubah", msg, isError = true)
                     }
-                    val t = token
-                    if (t == null) {
-                        editError = "Sesi login tidak tersedia"
-                        alertState = CrudAlertState("Gagal", "Sesi login tidak tersedia.", isError = true)
-                        return@TextButton
+                }
+            }
+        ) {
+            OutlinedTextField(
+                value = editCode,
+                onValueChange = { editCode = it },
+                label = { Text("Kode Produk") },
+                shape = RoundedCornerShape(12.dp),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = editName,
+                onValueChange = { editName = it },
+                label = { Text("Nama Produk") },
+                shape = RoundedCornerShape(12.dp),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = editPrice,
+                onValueChange = { editPrice = it.filter(Char::isDigit) },
+                label = { Text("Harga (Rp)") },
+                shape = RoundedCornerShape(12.dp),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            ExposedDropdownMenuBox(
+                expanded = editCategoryExpanded,
+                onExpandedChange = { editCategoryExpanded = !editCategoryExpanded }
+            ) {
+                OutlinedTextField(
+                    value = editCategoryName,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Kategori") },
+                    shape = RoundedCornerShape(12.dp),
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = editCategoryExpanded)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                    singleLine = true
+                )
+                ExposedDropdownMenu(
+                    expanded = editCategoryExpanded,
+                    onDismissRequest = { editCategoryExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Tanpa kategori") },
+                        onClick = {
+                            editCategoryId = null
+                            editCategoryName = "Tanpa kategori"
+                            editCategoryExpanded = false
+                        }
+                    )
+                    apiCategories.forEach { cat ->
+                        DropdownMenuItem(
+                            text = { Text(cat.name) },
+                            onClick = {
+                                editCategoryId = cat.id
+                                editCategoryName = cat.name
+                                editCategoryExpanded = false
+                            }
+                        )
                     }
+                }
+            }
+        }
+    }
+
+    deleteProduct?.let { product ->
+        IndomaretFormDialog(
+            title = "Hapus Produk",
+            subtitle = "Tindakan ini tidak dapat dibatalkan",
+            confirmText = "HAPUS",
+            isDestructive = true,
+            onDismiss = { deleteProduct = null },
+            onConfirm = {
+                val t = token
+                if (t == null) {
+                    deleteError = "Sesi login tidak tersedia"
+                    deleteProduct = null
+                } else {
                     scope.launch {
                         val res = runCatching {
-                            com.example.kasirumkm.repositori.ApiClient.service.updateProduct(
-                                "Bearer $t",
-                                product.id.toLong(),
-                                ProductRequest(
-                                    code = trimmedCode,
-                                    name = trimmedName,
-                                    categoryId = editCategoryId,
-                                    price = parsedPrice,
-                                    stock = product.stock,
-                                    photoUrl = product.photoUrl
-                                )
-                            )
+                            com.example.kasirumkm.repositori.ApiClient.service.deleteProduct("Bearer $t", product.id.toLong())
                         }.getOrNull()
+                        deleteProduct = null
                         if (res?.isSuccessful == true) {
+                            deleteError = null
                             val refreshed = runCatching {
                                 com.example.kasirumkm.repositori.ApiClient.service.products("Bearer $t")
                             }.getOrNull()?.body().orEmpty()
                             apiProducts = refreshed.map { dto ->
                                 Product(dto.id.toString(), dto.name, dto.code, dto.category ?: "Tanpa kategori", dto.price.toLong(), dto.stock, dto.photoUrl)
                             }
-                            editError = null
-                            editProduct = null
-                            alertState = CrudAlertState("Berhasil", "Produk \"$trimmedName\" berhasil diperbarui.")
+                            alertState = CrudAlertState("Berhasil", "Produk \"${product.name}\" berhasil dihapus.")
                         } else {
-                            val msg = parseCrudError(res?.errorBody()?.string(), "Gagal mengubah produk.")
-                            editError = msg
-                            alertState = CrudAlertState("Gagal Mengubah", msg, isError = true)
+                            val msg = parseCrudError(res?.errorBody()?.string(), "Produk tidak dapat dihapus (kemungkinan sudah dipakai transaksi).")
+                            deleteError = msg
+                            alertState = CrudAlertState("Gagal Menghapus", msg, isError = true)
                         }
                     }
-                }) { Text("SIMPAN") }
-            },
-            dismissButton = {
-                TextButton(onClick = { editProduct = null }) { Text("BATAL") }
+                }
             }
-        )
-    }
-
-    deleteProduct?.let { product ->
-        AlertDialog(
-            onDismissRequest = { deleteProduct = null },
-            title = { Text("Hapus Produk") },
-            text = { Text("Yakin ingin menghapus ${product.name}?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    val t = token
-                    if (t == null) {
-                        deleteError = "Sesi login tidak tersedia"
-                        deleteProduct = null
-                    } else {
-                        scope.launch {
-                            val res = runCatching {
-                                com.example.kasirumkm.repositori.ApiClient.service.deleteProduct("Bearer $t", product.id.toLong())
-                            }.getOrNull()
-                            deleteProduct = null
-                            if (res?.isSuccessful == true) {
-                                deleteError = null
-                                val refreshed = runCatching {
-                                    com.example.kasirumkm.repositori.ApiClient.service.products("Bearer $t")
-                                }.getOrNull()?.body().orEmpty()
-                                apiProducts = refreshed.map { dto ->
-                                    Product(dto.id.toString(), dto.name, dto.code, dto.category ?: "Tanpa kategori", dto.price.toLong(), dto.stock, dto.photoUrl)
-                                }
-                                alertState = CrudAlertState("Berhasil", "Produk \"${product.name}\" berhasil dihapus.")
-                            } else {
-                                val msg = parseCrudError(res?.errorBody()?.string(), "Produk tidak dapat dihapus (kemungkinan sudah dipakai transaksi).")
-                                deleteError = msg
-                                alertState = CrudAlertState("Gagal Menghapus", msg, isError = true)
-                            }
-                        }
-                    }
-                }) { Text("HAPUS", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteProduct = null }) { Text("BATAL") }
-            }
-        )
+        ) {
+            Text(
+                text = "Yakin ingin menghapus produk \"${product.name}\"?",
+                style = MaterialTheme.typography.bodyMedium,
+                color = DarkText
+            )
+        }
     }
 
     selectedProduct?.let { product ->
-        AlertDialog(
-            onDismissRequest = { selectedProduct = null },
-            title = { Text("Tambah Stok") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(product.name)
-                    Text("Stok saat ini: ${product.stock}")
-                    if (stockPhotoBitmap != null) {
-                        Image(bitmap = stockPhotoBitmap!!.asImageBitmap(), contentDescription = "Foto produk", modifier = Modifier.fillMaxWidth().height(140.dp), contentScale = ContentScale.Crop)
-                    }
-                    OutlinedButton(onClick = { stockPhotoPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.Image, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(if (stockPhotoPayload == null) "Pilih / Ganti Foto Produk" else "Foto Dipilih")
-                    }
-                    stockError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    OutlinedTextField(
-                        value = stockInput,
-                        onValueChange = { stockInput = it.filter(Char::isDigit) },
-                        label = { Text("Jumlah stok") },
-                        singleLine = true
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val amount = stockInput.toIntOrNull() ?: 0
-                    if (amount <= 0 && stockPhotoPayload == null) {
-                        stockError = "Isi jumlah stok atau pilih foto"
-                        alertState = CrudAlertState("Validasi Gagal", "Isi jumlah stok atau pilih foto produk.", isError = true)
-                    } else if (token == null) {
-                        stockError = "Sesi login tidak tersedia"
-                        alertState = CrudAlertState("Gagal", "Sesi login tidak tersedia.", isError = true)
-                    } else {
-                        scope.launch {
-                            val result = runCatching {
-                                com.example.kasirumkm.repositori.ApiClient.service.addStock(
-                                    "Bearer $token", product.id.toLong(), com.example.kasirumkm.repositori.StockRequest(amount, stockPhotoPayload)
-                                )
-                            }.getOrNull()
-                            if (result?.isSuccessful == true) {
-                                val refreshed = runCatching { com.example.kasirumkm.repositori.ApiClient.service.products("Bearer $token") }.getOrNull()?.body().orEmpty()
-                                apiProducts = refreshed.map { dto -> Product(dto.id.toString(), dto.name, dto.code, dto.category ?: "Tanpa kategori", dto.price.toLong(), dto.stock, dto.photoUrl) }
-                                val savedPhoto = stockPhotoPayload != null
-                                stockPhotoPayload = null
-                                stockPhotoBitmap = null
-                                stockError = null
-                                selectedProduct = null
-                                val detailMsg = when {
-                                    amount > 0 && savedPhoto -> "Stok (+$amount) dan foto produk \"${product.name}\" berhasil diperbarui."
-                                    amount > 0 -> "Stok produk \"${product.name}\" berhasil ditambah sebanyak $amount."
-                                    else -> "Foto produk \"${product.name}\" berhasil diperbarui."
-                                }
-                                alertState = CrudAlertState("Berhasil", detailMsg)
-                            } else {
-                                val msg = parseCrudError(result?.errorBody()?.string(), "Gagal menyimpan stok/foto. Periksa koneksi dan hak akses Owner.")
-                                stockError = msg
-                                alertState = CrudAlertState("Gagal Menyimpan", msg, isError = true)
+        IndomaretFormDialog(
+            title = "Tambah Stok & Foto",
+            subtitle = "${product.name} • Stok saat ini: ${product.stock}",
+            confirmText = "TAMBAH",
+            onDismiss = { selectedProduct = null },
+            onConfirm = {
+                val amount = stockInput.toIntOrNull() ?: 0
+                if (amount <= 0 && stockPhotoPayload == null) {
+                    stockError = "Isi jumlah stok atau pilih foto"
+                    alertState = CrudAlertState("Validasi Gagal", "Isi jumlah stok atau pilih foto produk.", isError = true)
+                } else if (token == null) {
+                    stockError = "Sesi login tidak tersedia"
+                    alertState = CrudAlertState("Gagal", "Sesi login tidak tersedia.", isError = true)
+                } else {
+                    scope.launch {
+                        val result = runCatching {
+                            com.example.kasirumkm.repositori.ApiClient.service.addStock(
+                                "Bearer $token", product.id.toLong(), com.example.kasirumkm.repositori.StockRequest(amount, stockPhotoPayload)
+                            )
+                        }.getOrNull()
+                        if (result?.isSuccessful == true) {
+                            val refreshed = runCatching { com.example.kasirumkm.repositori.ApiClient.service.products("Bearer $token") }.getOrNull()?.body().orEmpty()
+                            apiProducts = refreshed.map { dto -> Product(dto.id.toString(), dto.name, dto.code, dto.category ?: "Tanpa kategori", dto.price.toLong(), dto.stock, dto.photoUrl) }
+                            val savedPhoto = stockPhotoPayload != null
+                            stockPhotoPayload = null
+                            stockPhotoBitmap = null
+                            stockError = null
+                            selectedProduct = null
+                            val detailMsg = when {
+                                amount > 0 && savedPhoto -> "Stok (+$amount) dan foto produk \"${product.name}\" berhasil diperbarui."
+                                amount > 0 -> "Stok produk \"${product.name}\" berhasil ditambah sebanyak $amount."
+                                else -> "Foto produk \"${product.name}\" berhasil diperbarui."
                             }
+                            alertState = CrudAlertState("Berhasil", detailMsg)
+                        } else {
+                            val msg = parseCrudError(result?.errorBody()?.string(), "Gagal menyimpan stok/foto. Periksa koneksi dan hak akses Owner.")
+                            stockError = msg
+                            alertState = CrudAlertState("Gagal Menyimpan", msg, isError = true)
                         }
                     }
-                }) { Text("TAMBAH") }
-            },
-            dismissButton = {
-                TextButton(onClick = { selectedProduct = null }) { Text("BATAL") }
+                }
             }
-        )
+        ) {
+            if (stockPhotoBitmap != null) {
+                Image(
+                    bitmap = stockPhotoBitmap!!.asImageBitmap(),
+                    contentDescription = "Foto produk",
+                    modifier = Modifier.fillMaxWidth().height(140.dp),
+                    contentScale = ContentScale.Crop
+                )
+            }
+            OutlinedButton(
+                onClick = { stockPhotoPicker.launch("image/*") },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.Image, contentDescription = null, tint = IndomaretBlue)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (stockPhotoPayload == null) "Pilih / Ganti Foto Produk" else "Foto Dipilih",
+                    color = IndomaretBlue,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            OutlinedTextField(
+                value = stockInput,
+                onValueChange = { stockInput = it.filter(Char::isDigit) },
+                label = { Text("Jumlah Tambahan Stok") },
+                shape = RoundedCornerShape(12.dp),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                text = "Kosongkan jumlah jika hanya ingin mengganti foto produk.",
+                style = MaterialTheme.typography.bodySmall,
+                color = SecondaryText
+            )
+        }
     }
 
     CrudAlertDialog(alert = alertState, onDismiss = { alertState = null })

@@ -104,7 +104,7 @@ data class ExpenseDto(
     val id: Long = 0L,
     val title: String? = null,
     val amount: Double = 0.0,
-    val expenseDate: String? = null,
+    @SerializedName(value = "expenseDate", alternate = ["expense_date"]) val expenseDate: String? = null,
     val note: String? = null
 )
 data class ExpenseRequest(

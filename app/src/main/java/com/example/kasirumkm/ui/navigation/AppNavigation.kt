@@ -206,7 +206,11 @@ fun AppNavigation(
                 )
             }
             composable(Route.Receipts.value) {
-                ReceiptHistoryScreen { nav.popBackStack() }
+                ReceiptHistoryScreen(
+                    token = authToken,
+                    onBack = { nav.popBackStack() },
+                    onOpenReceipt = { id -> nav.navigate("${Route.ReceiptDetail.value}/$id") }
+                )
             }
             composable(Route.Customers.value) {
                 CustomerScreen(token = authToken, onBack = { nav.popBackStack() }) {

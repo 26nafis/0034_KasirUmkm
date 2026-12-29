@@ -3,27 +3,28 @@ package com.example.kasirumkm.view
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import com.example.kasirumkm.room.Product
-import com.example.kasirumkm.repositori.CategoryStore
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.example.kasirumkm.repositori.ApiClient
 import com.example.kasirumkm.repositori.ProductRequest
-import com.example.kasirumkm.ui.theme.CrudAlertDialog
-import com.example.kasirumkm.ui.theme.CrudAlertState
-import com.example.kasirumkm.ui.theme.parseCrudError
+import com.example.kasirumkm.ui.theme.*
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -39,7 +40,6 @@ fun ProductFormScreen(token: String?, onBack: () -> Unit) {
     }
     var price by remember { mutableStateOf("") }
     var stock by remember { mutableStateOf("") }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
     var alertState by remember { mutableStateOf<CrudAlertState?>(null) }
     var navigateBackOnDismiss by remember { mutableStateOf(false) }
     var photoPayload by remember { mutableStateOf<String?>(null) }
@@ -51,107 +51,217 @@ fun ProductFormScreen(token: String?, onBack: () -> Unit) {
             if (bmp != null) {
                 photoBitmap = bmp
                 photoPayload = encodeBitmapToDataUrl(bmp)
-                errorMessage = null
             } else {
-                errorMessage = "Gagal membaca foto produk"
+                alertState = CrudAlertState("Gagal", "Gagal membaca foto produk.", isError = true)
             }
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Tambah Produk") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
-                    }
-                }
-            )
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SurfaceGray)
+    ) {
+        // Header Biru Indomaret + Pita Merah-Kuning
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(IndomaretBlue)
+                .padding(horizontal = 8.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "Tambah Produk",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Text(
+                    "Lengkapi detail produk & foto",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.85f)
+                )
+            }
         }
-    ) { padding ->
+        IndomaretStripeBar(bandHeight = 4.dp)
+
         LazyColumn(
-            modifier = Modifier.padding(padding).padding(20.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(140.dp)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment = Alignment.Center
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
-                    val bmp = photoBitmap
-                    if (bmp != null) {
-                        Image(bitmap = bmp.asImageBitmap(), contentDescription = "Foto produk", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    } else {
-                        TextButton(onClick = { photoPicker.launch("image/*") }) { Text("PILIH FOTO PRODUK") }
-                    }
-                }
-                if (photoBitmap != null) {
-                    TextButton(onClick = { photoPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
-                        Text("GANTI FOTO PRODUK")
-                    }
-                }
-            }
-            item { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Nama Produk") }, singleLine = true) }
-            item { OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(), label = { Text("Kode Produk") }, singleLine = true) }
-            item {
-                var expanded by remember { mutableStateOf(false) }
-                ExposedDropdownMenuBox(expanded, { expanded = !expanded }) {
-                    OutlinedTextField(category, {}, Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = true).fillMaxWidth(), readOnly = true, label = { Text("Kategori") })
-                    ExposedDropdownMenu(expanded, { expanded = false }) {
-                        categories.forEach { option ->
-                            DropdownMenuItem(text = { Text(option.name) }, onClick = { category = option.name
-expanded = false })
-                        }
-                    }
-                }
-            }
-            item { OutlinedTextField(price, { price = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text("Harga Jual") }, singleLine = true) }
-            item { OutlinedTextField(stock, { stock = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text("Stok") }, singleLine = true) }
-            item { errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) } }
-            item {
-                Button(onClick = {
-                    val priceValue = price.toLongOrNull()
-                    val stockValue = stock.toIntOrNull()
-                    when {
-                        name.isBlank() -> {
-                            errorMessage = "Nama produk wajib diisi"
-                            alertState = CrudAlertState("Validasi Gagal", "Nama produk wajib diisi.", isError = true)
-                        }
-                        code.isBlank() -> {
-                            errorMessage = "Kode produk wajib diisi"
-                            alertState = CrudAlertState("Validasi Gagal", "Kode produk wajib diisi.", isError = true)
-                        }
-                        priceValue == null || priceValue <= 0 -> {
-                            errorMessage = "Harga harus lebih dari 0"
-                            alertState = CrudAlertState("Validasi Gagal", "Harga harus lebih dari 0.", isError = true)
-                        }
-                        stockValue == null || stockValue < 0 -> {
-                            errorMessage = "Stok tidak valid"
-                            alertState = CrudAlertState("Validasi Gagal", "Stok tidak valid.", isError = true)
-                        }
-                        else -> {
-                            val currentToken = token
-                            if (currentToken == null) {
-                                errorMessage = "Sesi login tidak tersedia"
-                                alertState = CrudAlertState("Gagal", "Sesi login tidak tersedia.", isError = true)
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(150.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(IndomaretBlueSoft),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val bmp = photoBitmap
+                            if (bmp != null) {
+                                Image(
+                                    bitmap = bmp.asImageBitmap(),
+                                    contentDescription = "Foto produk",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
                             } else {
-                                scope.launch {
-                                    val response = runCatching { ApiClient.service.createProduct("Bearer $currentToken", ProductRequest(code.trim(), name.trim(), categories.firstOrNull { it.name == category }?.id, priceValue.toDouble(), stockValue, photoPayload)) }.getOrNull()
-                                    if (response?.isSuccessful == true) {
-                                        navigateBackOnDismiss = true
-                                        alertState = CrudAlertState("Berhasil", "Produk \"${name.trim()}\" berhasil ditambahkan.")
-                                    } else {
-                                        val msg = parseCrudError(response?.errorBody()?.string(), "Produk gagal disimpan.")
-                                        errorMessage = msg
-                                        alertState = CrudAlertState("Gagal Menyimpan", msg, isError = true)
-                                    }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(Icons.Default.CameraAlt, contentDescription = null, tint = IndomaretBlue, modifier = Modifier.size(34.dp))
+                                    Spacer(Modifier.height(6.dp))
+                                    Text("Belum ada foto produk", color = IndomaretBlue, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
+                        OutlinedButton(
+                            onClick = { photoPicker.launch("image/*") },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.CameraAlt, contentDescription = null, tint = IndomaretBlue, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                if (photoBitmap == null) "PILIH FOTO PRODUK" else "GANTI FOTO PRODUK",
+                                color = IndomaretBlue,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { name = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            label = { Text("Nama Produk") },
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = code,
+                            onValueChange = { code = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            label = { Text("Kode Produk") },
+                            singleLine = true
+                        )
+                        var expanded by remember { mutableStateOf(false) }
+                        ExposedDropdownMenuBox(expanded, { expanded = !expanded }) {
+                            OutlinedTextField(
+                                value = category,
+                                onValueChange = {},
+                                modifier = Modifier
+                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = true)
+                                    .fillMaxWidth(),
+                                readOnly = true,
+                                shape = RoundedCornerShape(12.dp),
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                                label = { Text("Kategori") }
+                            )
+                            ExposedDropdownMenu(expanded, { expanded = false }) {
+                                categories.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option.name) },
+                                        onClick = {
+                                            category = option.name
+                                            expanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = price,
+                            onValueChange = { price = it.filter(Char::isDigit) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            label = { Text("Harga Jual (Rp)") },
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = stock,
+                            onValueChange = { stock = it.filter(Char::isDigit) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            label = { Text("Stok Awal") },
+                            singleLine = true
+                        )
+                        Button(
+                            onClick = {
+                                val priceValue = price.toLongOrNull()
+                                val stockValue = stock.toIntOrNull()
+                                when {
+                                    name.isBlank() -> {
+                                        alertState = CrudAlertState("Validasi Gagal", "Nama produk wajib diisi.", isError = true)
+                                    }
+                                    code.isBlank() -> {
+                                        alertState = CrudAlertState("Validasi Gagal", "Kode produk wajib diisi.", isError = true)
+                                    }
+                                    priceValue == null || priceValue <= 0 -> {
+                                        alertState = CrudAlertState("Validasi Gagal", "Harga harus lebih dari 0.", isError = true)
+                                    }
+                                    stockValue == null || stockValue < 0 -> {
+                                        alertState = CrudAlertState("Validasi Gagal", "Stok tidak valid.", isError = true)
+                                    }
+                                    else -> {
+                                        val currentToken = token
+                                        if (currentToken == null) {
+                                            alertState = CrudAlertState("Gagal", "Sesi login tidak tersedia.", isError = true)
+                                        } else {
+                                            scope.launch {
+                                                val response = runCatching {
+                                                    ApiClient.service.createProduct(
+                                                        "Bearer $currentToken",
+                                                        ProductRequest(
+                                                            code.trim(),
+                                                            name.trim(),
+                                                            categories.firstOrNull { it.name == category }?.id,
+                                                            priceValue.toDouble(),
+                                                            stockValue,
+                                                            photoPayload
+                                                        )
+                                                    )
+                                                }.getOrNull()
+                                                if (response?.isSuccessful == true) {
+                                                    navigateBackOnDismiss = true
+                                                    alertState = CrudAlertState("Berhasil", "Produk \"${name.trim()}\" berhasil ditambahkan.")
+                                                } else {
+                                                    val msg = parseCrudError(response?.errorBody()?.string(), "Produk gagal disimpan.")
+                                                    alertState = CrudAlertState("Gagal Menyimpan", msg, isError = true)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = IndomaretBlue,
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("SIMPAN PRODUK", fontWeight = FontWeight.Bold)
+                        }
                     }
-                }, Modifier.fillMaxWidth()) { Text("SIMPAN") }
+                }
             }
         }
     }
