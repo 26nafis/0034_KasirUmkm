@@ -173,10 +173,22 @@ Minggu ketujuh berfokus pada penguatan penanganan error jaringan, pengelolaan ha
 - **2026-12-22** — Penambahan unit test store & generator CSV `KasirUmkmStoreAndReportTest.kt`
 - **2026-12-23** — Validasi penuh `assembleDebug` & `testDebugUnitTest` serta pembaruan progres `README.md`
 
-### Rencana Minggu Berikutnya
+### Week 8 (24–29 December 2026 — Finalisasi, Keamanan & Rilis v1.1.0)
 
-- **24–26 Desember 2026** — Uji regresi end-to-end dengan perangkat/emulator Android dan backend MySQL aktif, serta finalisasi keamanan konfigurasi.
-- **27–29 Desember 2026** — Finalisasi aplikasi, review SRS, dan persiapan rilis/demo akhir.
+Minggu kedelapan berfokus pada uji regresi end-to-end, finalisasi keamanan konfigurasi, review kesesuaian SRS, serta persiapan rilis dan demo akhir aplikasi KasirUMKM v1.1.0.
+
+- **2026-12-24** — Penambahan `network_security_config.xml` (HTTPS default, cleartext hanya localhost/emulator) dan penguatan `AndroidManifest.xml` (`allowBackup="false"`)
+- **2026-12-25** — Penambahan timeout OkHttp, redaksi header `Authorization` di `ApiClient.kt` (NFR-12), dan pembersihan `authToken` saat logout di `App.kt`
+- **2026-12-26** — Penyempurnaan filter periode `from/to` di `TransactionScreen.kt`, integrasi `DELETE api/products/{id}` di `ProductScreens.kt`, penghapusan deprecation `Locale`, serta uji kontrak API (`KasirUmkmApiContractTest.kt`)
+- **2026-12-27** — Penambahan `KasirUmkmSecurityAndRegressionTest.kt` dan laporan uji regresi `docs/REGRESSION_TEST_REPORT.md`
+- **2026-12-28** — Penambahan checklist review SRS & demo akhir `docs/RELEASE_CHECKLIST.md`, R8 keep rules untuk DTO Retrofit/Gson, dan pembaruan nama aplikasi `KasirUMKM` di `strings.xml`
+- **2026-12-29** — Rilis final `versionCode = 2` / `versionName = "1.1.0"`, validasi akhir `assembleDebug` & seluruh suite `testDebugUnitTest`, serta finalisasi `README.md`
+
+### Status Rilis
+
+- **Versi:** `1.1.0` (`versionCode = 2`) — Siap demo akhir & rilis.
+- **Laporan Regresi:** [docs/REGRESSION_TEST_REPORT.md](docs/REGRESSION_TEST_REPORT.md)
+- **Checklist SRS & Demo:** [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md)
 
 ## Keamanan
 
